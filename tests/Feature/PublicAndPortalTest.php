@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+});
 
 test('halaman publik dapat diakses dan menampilkan nama turnamen', function () {
     $response = $this->get('/');
@@ -32,4 +37,22 @@ test('panel admin mengarahkan pengguna tamu ke login admin', function () {
     $response = $this->get('/admin');
 
     $response->assertRedirect('/admin/login');
+});
+
+test('super admin yang masuk dapat membuka panel admin', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $response = $this->actingAs($admin)->get('/admin');
+
+    $response->assertSuccessful();
+});
+
+test('pendaftar tidak dapat mengakses panel admin', function () {
+    $user = User::factory()->create();
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $response = $this->actingAs($user)->get('/admin');
+
+    $response->assertForbidden();
 });
