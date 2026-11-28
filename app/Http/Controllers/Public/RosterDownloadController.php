@@ -25,6 +25,15 @@ class RosterDownloadController extends Controller
             }
         }
 
+        activity('roster_download')
+            ->performedOn($team)
+            ->causedBy(auth()->user())
+            ->withProperties([
+                'ip' => request()->ip(),
+                'team_id' => $team->id,
+            ])
+            ->log('Mengunduh dokumen roster tim resmi');
+
         $pdf = $generator->execute($team);
 
         return $pdf->download(sprintf('Roster-Tim-%s-%s.pdf', $team->registration->school->name, $team->category->name ?? $team->id));

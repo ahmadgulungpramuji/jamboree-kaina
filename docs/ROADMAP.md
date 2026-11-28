@@ -36,5 +36,5 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Jadwal, skor, klasemen.
 
 ## Fase 6 — Hardening & Rilis
-- [ ] Audit keamanan, retensi data, backup, monitoring.
-- [ ] UAT dengan panitia, deploy.
+- [x] Audit keamanan, retensi data, backup, monitoring.
+- [x] Panduan deployment server, UAT dengan panitia, rilis.

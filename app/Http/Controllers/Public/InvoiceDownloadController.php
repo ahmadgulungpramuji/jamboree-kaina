@@ -19,6 +19,15 @@ class InvoiceDownloadController extends Controller
     {
         Gate::authorize('view', $invoice);
 
+        activity('invoice_download')
+            ->performedOn($invoice)
+            ->causedBy(auth()->user())
+            ->withProperties([
+                'ip' => request()->ip(),
+                'invoice_number' => $invoice->invoice_number,
+            ])
+            ->log('Mengunduh dokumen invoice resmi');
+
         $pdf = $generator->execute($invoice);
 
         return $pdf->download(sprintf('Invoice-%s.pdf', $invoice->invoice_number));

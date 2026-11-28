@@ -19,10 +19,10 @@ Route::get('/', function () {
 
 Route::get('/jadwal-klasemen', [TournamentScheduleController::class, 'index'])->name('schedule.index');
 
-Route::get('/undangan/{token}', [InvitationController::class, 'show'])->name('invitations.show');
-Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->name('invitations.pdf');
+Route::get('/undangan/{token}', [InvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitations.show');
+Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->middleware('throttle:20,1')->name('invitations.pdf');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'throttle:60,1'])->group(function () {
     Route::get('/portal', Dashboard::class)->name('portal.dashboard');
     Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');
     Route::get('/invoice/{invoice}/pdf', [InvoiceDownloadController::class, 'downloadPdf'])->name('invoices.pdf');

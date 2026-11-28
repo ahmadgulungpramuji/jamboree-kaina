@@ -23,6 +23,16 @@ class DocumentDownloadController extends Controller
             abort(404, 'Berkas tidak ditemukan.');
         }
 
+        activity('document_download')
+            ->performedOn($document)
+            ->causedBy(auth()->user())
+            ->withProperties([
+                'ip' => request()->ip(),
+                'original_name' => $document->original_name,
+                'disk' => $document->disk,
+            ])
+            ->log('Mengunduh berkas privat');
+
         return Storage::disk($document->disk)->download(
             $document->path,
             $document->original_name ?: basename($document->path)
