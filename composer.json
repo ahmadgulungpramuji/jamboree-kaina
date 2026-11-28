@@ -23,6 +23,7 @@
         "filament/filament": "*",
         "laravel/fortify": "*",
         "laravel/framework": "^13.17",
+        "laravel/socialite": "*",
         "laravel/tinker": "^3.0",
         "maatwebsite/excel": "*",
         "spatie/laravel-activitylog": "*",

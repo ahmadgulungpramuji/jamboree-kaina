@@ -20,6 +20,7 @@ Pembagian:
 | D-09 | Template surat | CONFIGURABLE | `document_templates` dengan placeholder dari daftar putih (mis. `{{nama_sekolah}}`), diganti lewat string replace. **Dilarang** Blade/kode dari input admin. Kop & tanda tangan = unggahan gambar. |
 | D-10 | Perubahan harga/diskon vs invoice lama | DISARANKAN | Hanya berlaku invoice baru (snapshot di `invoice_items`). Tombol "terbitkan ulang" per sekolah untuk kasus khusus, hanya super_admin, tercatat di audit log. Menunggu konfirmasi pengguna. |
 | D-11 | Perubahan aturan usia setelah roster terisi | DISARANKAN | Tidak validasi ulang otomatis; tim terdampak diberi tanda untuk ditinjau panitia. |
+| D-12 | Autentikasi Google OAuth (Pendaftar) | DISETUJUI | Registrasi & login via Google (Socialite) untuk pendaftar sekolah. Akun baru tanpa password lokal, akun lama otomatis di-link jika email cocok. Admin tetap lewat panel Filament. Panduan kredensial di `docs/GOOGLE_OAUTH_SETUP.md`. |
 
 ## Pengaman wajib untuk fitur dinamis
 1. Snapshot nominal/diskon pada invoice saat terbit.

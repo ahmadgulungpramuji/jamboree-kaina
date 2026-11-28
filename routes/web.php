@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exports\RegistrationsExport;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Public\DocumentDownloadController;
 use App\Http\Controllers\Public\InvitationController;
 use App\Http\Controllers\Public\InvoiceDownloadController;
@@ -18,6 +19,11 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/jadwal-klasemen', [TournamentScheduleController::class, 'index'])->name('schedule.index');
+
+Route::middleware(['guest', 'throttle:10,1'])->group(function () {
+    Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+});
 
 Route::get('/undangan/{token}', [InvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitations.show');
 Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->middleware('throttle:20,1')->name('invitations.pdf');
