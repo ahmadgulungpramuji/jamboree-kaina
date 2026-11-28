@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Pages;
+
+use App\Models\Setting;
+use BackedEnum;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use UnitEnum;
+
+class SystemSettings extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan & Aturan';
+
+    protected static ?string $navigationLabel = 'Pengaturan Sistem';
+
+    protected static ?string $title = 'Pengaturan Sistem & Branding';
+
+    protected string $view = 'filament.pages.system-settings';
+
+    protected static ?int $navigationSort = 10;
+
+    public ?string $accent_color = '#ea580c';
+
+    public ?int $retention_days = 30;
+
+    public ?string $committee_phone = '081234567890';
+
+    public ?string $committee_email = 'panitia@jamboreekaina.id';
+
+    public function mount(): void
+    {
+        $this->accent_color = (string) Setting::get('branding.accent_color', '#ea580c');
+        $this->retention_days = (int) Setting::get('privacy.retention_days', 30);
+        $this->committee_phone = (string) Setting::get('contact.committee_phone', '081234567890');
+        $this->committee_email = (string) Setting::get('contact.committee_email', 'panitia@jamboreekaina.id');
+
+        $this->getSchema('form')?->fill([
+            'accent_color' => $this->accent_color,
+            'retention_days' => $this->retention_days,
+            'committee_phone' => $this->committee_phone,
+            'committee_email' => $this->committee_email,
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->schema([
+                Section::make('Identitas Visual & Branding')
+                    ->description('Warna aksen sistem dan logo.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            ColorPicker::make('accent_color')
+                                ->label('Warna Aksen Utama')
+                                ->helperText('Default: Oranye Basket (#ea580c)')
+                                ->required(),
+                        ]),
+                    ]),
+                Section::make('Privasi & Retensi Data (UU PDP)')
+                    ->description('Batas waktu penyimpanan berkas identitas sensitif pemain (NISN, KK, Akta) sebelum dihapus permanen oleh sistem.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('retention_days')
+                                ->label('Masa Retensi Berkas Pemain (Hari)')
+                                ->numeric()
+                                ->suffix('Hari setelah turnamen selesai')
+                                ->default(30)
+                                ->required(),
+                        ]),
+                    ]),
+                Section::make('Informasi Narahubung Panitia')
+                    ->description('Kontak resmi yang ditampilkan kepada pendaftar di portal.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('committee_phone')
+                                ->label('Nomor WhatsApp Panitia')
+                                ->tel()
+                                ->required(),
+                            TextInput::make('committee_email')
+                                ->label('Email Resmi Panitia')
+                                ->email()
+                                ->required(),
+                        ]),
+                    ]),
+            ]);
+    }
+
+    public function save(): void
+    {
+        /** @var array<string, mixed> $data */
+        $data = $this->getSchema('form')?->getState() ?? [];
+
+        Setting::set('branding.accent_color', $data['accent_color'] ?? '#ea580c', 'branding');
+        Setting::set('privacy.retention_days', (int) ($data['retention_days'] ?? 30), 'privacy');
+        Setting::set('contact.committee_phone', $data['committee_phone'] ?? '081234567890', 'contact');
+        Setting::set('contact.committee_email', $data['committee_email'] ?? 'panitia@jamboreekaina.id', 'contact');
+
+        Notification::make()
+            ->title('Pengaturan berhasil disimpan')
+            ->success()
+            ->send();
+    }
+}

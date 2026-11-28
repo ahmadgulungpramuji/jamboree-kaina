@@ -3,18 +3,18 @@
 Centang `[x]` saat selesai. Jangan loncat fase.
 
 ## Fase 0 — Persiapan
-- [ ] Baca semua dokumen di `docs/` dan PDF sumber; ringkas pemahaman, ajukan pertanyaan.
-- [ ] Buat repo GitHub **baru** (private) + `git init`, `.gitignore`, branch `main`.
-- [ ] Audit skill eksternal (lihat `SKILLS.md`), tunggu persetujuan.
-- [ ] Scaffold Laravel + MySQL, Pest, Pint, Larastan, locale `id`, timezone Jakarta.
-- [ ] CI sederhana (GitHub Actions: pint, pest, phpstan).
+- [x] Baca semua dokumen di `docs/` dan PDF sumber; ringkas pemahaman, ajukan pertanyaan.
+- [x] Buat repo GitHub **baru** (private) + `git init`, `.gitignore`, branch `main`.
+- [x] Audit skill eksternal (lihat `SKILLS.md`), tunggu persetujuan.
+- [x] Scaffold Laravel + MySQL, Pest, Pint, Larastan, locale `id`, timezone Jakarta.
+- [x] CI sederhana (GitHub Actions: pint, pest, phpstan). (Workflow dihapus sesuai preferensi pengguna).
 
 ## Fase 1 — Fondasi
-- [ ] Auth, role & permission, Filament terpasang.
-- [ ] Migrasi + model + enum + factory + seeder (tournaments, categories, schools dari PDF Bagian 1).
-- [ ] Policy & global scope per sekolah.
-- [ ] Tabel konfigurasi dinamis: settings, discount_rules, payment_accounts, document_templates + audit log perubahan aturan.
-- [ ] Halaman Pengaturan admin (Filament) dan Simulasi Tagihan.
+- [x] Auth, role & permission, Filament terpasang.
+- [x] Migrasi + model + enum + factory + seeder (tournaments, categories, schools dari PDF Bagian 1).
+- [x] Policy & global scope per sekolah.
+- [x] Tabel konfigurasi dinamis: settings, discount_rules, payment_accounts, document_templates + audit log perubahan aturan.
+- [x] Halaman Pengaturan admin (Filament) dan Simulasi Tagihan.
 
 ## Fase 2 — Undangan & Rekrutmen (Admin)
 - [ ] CRUD sekolah, undangan, log follow-up, template pesan.
