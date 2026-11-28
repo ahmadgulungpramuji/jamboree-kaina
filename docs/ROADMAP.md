@@ -32,8 +32,8 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Ekspor Excel/PDF (roster, rekap peserta).
 
 ## Fase 5 — Seeding & Pertandingan
-- [ ] Penetapan pot, drawing grup, bagan.
-- [ ] Jadwal, skor, klasemen.
+- [x] Penetapan pot, drawing grup, bagan.
+- [x] Jadwal, skor, klasemen.
 
 ## Fase 6 — Hardening & Rilis
 - [ ] Audit keamanan, retensi data, backup, monitoring.

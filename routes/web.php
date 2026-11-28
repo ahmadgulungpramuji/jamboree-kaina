@@ -7,6 +7,7 @@ use App\Http\Controllers\Public\DocumentDownloadController;
 use App\Http\Controllers\Public\InvitationController;
 use App\Http\Controllers\Public\InvoiceDownloadController;
 use App\Http\Controllers\Public\RosterDownloadController;
+use App\Http\Controllers\Public\TournamentScheduleController;
 use App\Livewire\Portal\Dashboard;
 use App\Models\Tournament;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,8 @@ use Maatwebsite\Excel\Facades\Excel;
 Route::get('/', function () {
     return view('public.home');
 })->name('home');
+
+Route::get('/jadwal-klasemen', [TournamentScheduleController::class, 'index'])->name('schedule.index');
 
 Route::get('/undangan/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->name('invitations.pdf');

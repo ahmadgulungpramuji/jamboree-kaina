@@ -12,6 +12,7 @@ use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Spatie\Activitylog\LogOptions;
@@ -90,6 +91,22 @@ class Category extends Model
     public function tournament(): BelongsTo
     {
         return $this->belongsTo(Tournament::class);
+    }
+
+    /**
+     * @return HasMany<TournamentGroup, $this>
+     */
+    public function groups(): HasMany
+    {
+        return $this->hasMany(TournamentGroup::class);
+    }
+
+    /**
+     * @return HasMany<TournamentMatch, $this>
+     */
+    public function matches(): HasMany
+    {
+        return $this->hasMany(TournamentMatch::class);
     }
 
     public function getDisplayNameAttribute(): string
