@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             SchoolSeeder::class,
             DocumentTemplateSeeder::class,
             MessageTemplateSeeder::class,
+            ServicePackageSeeder::class,
             InvitationSeeder::class,
             SettingSeeder::class,
         ]);

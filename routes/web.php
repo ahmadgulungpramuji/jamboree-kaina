@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Public\DocumentDownloadController;
 use App\Http\Controllers\Public\InvitationController;
 use App\Livewire\Portal\Dashboard;
 use Illuminate\Support\Facades\Route;
@@ -15,4 +16,5 @@ Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf']
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/portal', Dashboard::class)->name('portal.dashboard');
+    Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');
 });

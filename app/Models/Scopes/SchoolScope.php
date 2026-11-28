@@ -35,9 +35,10 @@ class SchoolScope implements Scope
         }
 
         // Registrant can only view data scoped to their school
-        if ($user->hasRole(UserRole::REGISTRANT->value) && $user->school_id !== null) {
+        $schoolId = $user->getAttributes()['school_id'] ?? null;
+        if ($user->hasRole(UserRole::REGISTRANT->value) && $schoolId !== null) {
             $column = $model->getTable() === 'schools' ? 'id' : 'school_id';
-            $builder->where($model->qualifyColumn($column), $user->school_id);
+            $builder->where($model->qualifyColumn($column), $schoolId);
         }
     }
 }

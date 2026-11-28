@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\SeedingPot;
+use App\Enums\TeamStatus;
+use Database\Factories\TeamFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+
+/**
+ * @property int $id
+ * @property int $registration_id
+ * @property int $category_id
+ * @property TeamStatus $status
+ * @property ?SeedingPot $pot
+ * @property ?int $seed_rank
+ * @property ?string $home_color
+ * @property ?string $away_color
+ * @property bool $needs_review
+ * @property ?string $review_reason
+ * @property ?int $verified_by
+ * @property ?Carbon $verified_at
+ * @property Registration $registration
+ * @property Category $category
+ */
+class Team extends Model
+{
+    /** @use HasFactory<TeamFactory> */
+    use HasFactory, LogsActivity, SoftDeletes;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'registration_id',
+        'category_id',
+        'status',
+        'pot',
+        'seed_rank',
+        'home_color',
+        'away_color',
+        'needs_review',
+        'review_reason',
+        'verified_by',
+        'verified_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => TeamStatus::class,
+            'pot' => SeedingPot::class,
+            'needs_review' => 'boolean',
+            'verified_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Registration, $this>
+     */
+    public function registration(): BelongsTo
+    {
+        return $this->belongsTo(Registration::class);
+    }
+
+    /**
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /**
+     * @return HasMany<Player, $this>
+     */
+    public function players(): HasMany
+    {
+        return $this->hasMany(Player::class);
+    }
+
+    /**
+     * @return HasMany<Official, $this>
+     */
+    public function officials(): HasMany
+    {
+        return $this->hasMany(Official::class);
+    }
+
+    /**
+     * @return MorphMany<Document, $this>
+     */
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable');
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+}

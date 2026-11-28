@@ -21,9 +21,9 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Magic link undangan, generator surat PDF.
 
 ## Fase 3 — Portal Pendaftar
-- [ ] Design tokens + layout publik + portal.
-- [ ] Dashboard progres, LOI, tim, roster, validasi.
-- [ ] Unggah berkas (disk privat), status verifikasi.
+- [x] Design tokens + layout publik + portal.
+- [x] Dashboard progres, LOI, tim, roster, validasi.
+- [x] Unggah berkas (disk privat), status verifikasi.
 
 ## Fase 4 — Verifikasi & Keuangan
 - [ ] Antrian verifikasi admin, tolak/setujui dengan catatan.
