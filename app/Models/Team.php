@@ -24,6 +24,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property TeamStatus $status
  * @property ?SeedingPot $pot
  * @property ?int $seed_rank
+ * @property ?int $tournament_group_id
  * @property ?string $home_color
  * @property ?string $away_color
  * @property bool $needs_review
@@ -44,6 +45,7 @@ class Team extends Model
     protected $fillable = [
         'registration_id',
         'category_id',
+        'tournament_group_id',
         'status',
         'pot',
         'seed_rank',
@@ -82,6 +84,14 @@ class Team extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<TournamentGroup, $this>
+     */
+    public function tournamentGroup(): BelongsTo
+    {
+        return $this->belongsTo(TournamentGroup::class);
     }
 
     /**
