@@ -10,6 +10,7 @@ use App\Actions\UploadPrivateDocument;
 use App\Enums\DocumentType;
 use App\Enums\EntryPath;
 use App\Enums\OfficialRole;
+use App\Enums\PaymentStatus;
 use App\Enums\PlayerPosition;
 use App\Enums\RegistrationStatus;
 use App\Enums\TeamStatus;
@@ -28,6 +29,7 @@ use App\Services\PricingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -97,6 +99,18 @@ class Dashboard extends Component
     public string $uploadTargetType = 'player';
 
     public ?int $uploadTargetId = null;
+
+    // Payment Form Fields
+    public int $payment_amount = 0;
+
+    public string $payment_sender_bank = '';
+
+    public string $payment_sender_name = '';
+
+    public ?string $payment_reference = null;
+
+    #[Validate('nullable|file|mimes:pdf,jpg,jpeg,png|max:5120')]
+    public mixed $paymentProof = null;
 
     public function mount(): void
     {
@@ -417,6 +431,51 @@ class Dashboard extends Component
         session()->flash('success', 'Berkas berhasil dihapus.');
     }
 
+    public function uploadPaymentProofAction(): void
+    {
+        $registration = $this->getRegistration();
+        $invoice = $registration->latestInvoice;
+
+        if (! $invoice) {
+            session()->flash('error', 'Invoice tagihan belum diterbitkan oleh panitia.');
+
+            return;
+        }
+
+        $this->validate([
+            'payment_amount' => 'required|integer|min:10000',
+            'payment_sender_bank' => 'required|string|max:100',
+            'payment_sender_name' => 'required|string|max:255',
+            'payment_reference' => 'nullable|string|max:100',
+            'paymentProof' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ], [
+            'payment_amount.required' => 'Nominal transfer wajib diisi.',
+            'payment_amount.min' => 'Nominal transfer minimal Rp 10.000.',
+            'payment_sender_bank.required' => 'Bank pengirim wajib diisi.',
+            'payment_sender_name.required' => 'Nama pemilik rekening pengirim wajib diisi.',
+            'paymentProof.required' => 'Unggah foto atau scan bukti transfer pembayaran.',
+        ]);
+
+        $extension = $this->paymentProof->getClientOriginalExtension() ?: 'bin';
+        $fileName = Str::random(40).'.'.$extension;
+        $path = $this->paymentProof->storeAs('payments/'.now()->format('Y/m'), $fileName, 'private');
+
+        $invoice->payments()->create([
+            'payment_account_id' => $invoice->payment_account_id,
+            'amount' => $this->payment_amount,
+            'reference_number' => $this->payment_reference,
+            'sender_bank' => $this->payment_sender_bank,
+            'sender_name' => $this->payment_sender_name,
+            'paid_at' => now(),
+            'proof_path' => $path,
+            'proof_disk' => 'private',
+            'status' => PaymentStatus::PENDING,
+        ]);
+
+        $this->reset(['payment_amount', 'payment_sender_bank', 'payment_sender_name', 'payment_reference', 'paymentProof']);
+        session()->flash('success', 'Bukti transfer berhasil diunggah. Menunggu verifikasi dari bendahara panitia.');
+    }
+
     public function render(PricingService $pricingService): View
     {
         $registration = $this->getRegistration();
@@ -449,7 +508,18 @@ class Dashboard extends Component
     {
         /** @var Registration $registration */
         $registration = Registration::query()
-            ->with(['tournament', 'school', 'teams.category', 'teams.players', 'teams.officials', 'services.servicePackage', 'documents'])
+            ->with([
+                'tournament',
+                'school',
+                'teams.category',
+                'teams.players',
+                'teams.officials',
+                'services.servicePackage',
+                'documents',
+                'latestInvoice.items',
+                'latestInvoice.paymentAccount',
+                'latestInvoice.payments',
+            ])
             ->findOrFail($this->registrationId);
 
         return $registration;

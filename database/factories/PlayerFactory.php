@@ -26,7 +26,7 @@ class PlayerFactory extends Factory
             'birth_place' => $this->faker->city(),
             'birth_date' => now()->subYears(16)->format('Y-m-d'),
             'grade' => 'XI',
-            'jersey_number' => $this->faker->numberBetween(0, 99),
+            'jersey_number' => $this->faker->unique()->numberBetween(0, 99),
             'position' => PlayerPosition::PG,
             'is_loan_player' => false,
             'verification_status' => VerificationStatus::PENDING,

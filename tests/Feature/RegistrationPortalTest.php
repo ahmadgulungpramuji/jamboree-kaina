@@ -105,7 +105,7 @@ test('submit roster validates minimum players count', function () {
     ]);
 
     // Create only 5 players (less than min_players 8)
-    Player::factory()->count(5)->create([
+    Player::factory()->count(5)->sequence(fn ($seq) => ['jersey_number' => $seq->index + 1])->create([
         'team_id' => $team->id,
     ]);
 

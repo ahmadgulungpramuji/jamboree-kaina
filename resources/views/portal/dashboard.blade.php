@@ -275,6 +275,15 @@
                             </div>
 
                             <div class="flex items-center gap-3">
+                                @if ($selectedTeam->players->isNotEmpty())
+                                    <a href="{{ route('teams.roster_pdf', $selectedTeam) }}" target="_blank" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold shadow-sm transition inline-flex items-center gap-1.5">
+                                        <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                        Cetak Form Roster PDF
+                                    </a>
+                                @endif
+
                                 @if ($selectedTeam->status === \App\Enums\TeamStatus::DRAFT)
                                     <button wire:click="submitRosterAction({{ $selectedTeam->id }})" type="button" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition">
                                         Kunci & Serahkan Roster
@@ -669,106 +678,263 @@
         {{-- TAB CONTENT 4: RINGKASAN & BIAYA --}}
         @if ($activeTab === 'summary')
             <div class="space-y-6">
-                <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
-                    <div class="border-b border-slate-100 pb-4 mb-6">
-                        <h2 class="text-lg font-bold text-slate-900">Ringkasan Pendaftaran & Biaya Keikutsertaan</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                            Perhitungan biaya resmi berdasarkan kategori tim yang dipilih dan aturan potongan diskon multi-tim turnamen.
-                        </p>
-                    </div>
+                @php
+                    $invoice = $registration->latestInvoice;
+                @endphp
 
-                    {{-- Tim yang didaftarkan --}}
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Rincian Tim Kontingen</h3>
-                    <div class="overflow-x-auto mb-6">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
-                                    <th class="py-3 px-3">Kategori</th>
-                                    <th class="py-3 px-3">Biaya Satuan</th>
-                                    <th class="py-3 px-3">Jumlah Tim</th>
-                                    <th class="py-3 px-3 text-right">Subtotal</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                @forelse ($pricing['items'] as $item)
-                                    <tr>
-                                        <td class="py-3 px-3 font-semibold text-slate-900">{{ $item['category_name'] }}</td>
-                                        <td class="py-3 px-3 text-slate-600">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</td>
-                                        <td class="py-3 px-3 text-slate-600">{{ $item['count'] }} tim</td>
-                                        <td class="py-3 px-3 text-right font-bold text-slate-900">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="4" class="py-4 text-center text-slate-400">Belum ada tim yang didaftarkan.</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                @if ($invoice)
+                    {{-- Invoice Status Box --}}
+                    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-slate-100 gap-4">
+                            <div>
+                                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Faktur Tagihan Resmi</span>
+                                <div class="flex items-center gap-3 mt-1">
+                                    <h2 class="text-2xl font-bold font-mono text-slate-900">{{ $invoice->invoice_number }}</h2>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $invoice->status->color() === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($invoice->status->color() === 'info' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200') }}">
+                                        {{ $invoice->status->label() }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Diterbitkan pada {{ $invoice->issued_at->format('d F Y') }} &bull; Batas bayar: <span class="font-medium text-slate-800">{{ $invoice->due_at ? $invoice->due_at->format('d F Y') : '-' }}</span>
+                                </p>
+                            </div>
 
-                    {{-- Layanan Tambahan --}}
-                    @if ($registration->services->isNotEmpty())
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Paket Layanan Tambahan</h3>
-                        <div class="overflow-x-auto mb-6">
+                            <div class="flex items-center gap-3">
+                                <a href="{{ route('invoices.pdf', $invoice) }}" target="_blank" class="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Unduh Invoice PDF
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Snapshot Items Table --}}
+                        <div class="overflow-x-auto my-6">
                             <table class="w-full text-left text-xs border-collapse">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
-                                        <th class="py-3 px-3">Paket Layanan</th>
+                                        <th class="py-3 px-3">Deskripsi Item</th>
                                         <th class="py-3 px-3">Harga Satuan</th>
-                                        <th class="py-3 px-3">Jumlah</th>
+                                        <th class="py-3 px-3 text-center">Jumlah</th>
                                         <th class="py-3 px-3 text-right">Subtotal</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
-                                    @php $servicesTotal = 0; @endphp
-                                    @foreach ($registration->services as $srv)
-                                        @php
-                                            $srvSubtotal = $srv->servicePackage->unit_price * $srv->quantity;
-                                            $servicesTotal += $srvSubtotal;
-                                        @endphp
+                                    @foreach ($invoice->items as $item)
                                         <tr>
-                                            <td class="py-3 px-3 font-semibold text-slate-900">{{ $srv->servicePackage->name }}</td>
-                                            <td class="py-3 px-3 text-slate-600">Rp {{ number_format($srv->servicePackage->unit_price, 0, ',', '.') }}</td>
-                                            <td class="py-3 px-3 text-slate-600">{{ $srv->quantity }} {{ $srv->servicePackage->unit }}</td>
-                                            <td class="py-3 px-3 text-right font-bold text-slate-900">Rp {{ number_format($srvSubtotal, 0, ',', '.') }}</td>
+                                            <td class="py-3 px-3 font-semibold text-slate-900">{{ $item->description }}</td>
+                                            <td class="py-3 px-3 text-slate-600">
+                                                @if ($item->unit_price < 0)
+                                                    - Rp {{ number_format(abs($item->unit_price), 0, ',', '.') }}
+                                                @else
+                                                    Rp {{ number_format($item->unit_price, 0, ',', '.') }}
+                                                @endif
+                                            </td>
+                                            <td class="py-3 px-3 text-center text-slate-600">{{ $item->quantity }}</td>
+                                            <td class="py-3 px-3 text-right font-bold {{ $item->subtotal < 0 ? 'text-emerald-700' : 'text-slate-900' }}">
+                                                @if ($item->subtotal < 0)
+                                                    - Rp {{ number_format(abs($item->subtotal), 0, ',', '.') }}
+                                                @else
+                                                    Rp {{ number_format($item->subtotal, 0, ',', '.') }}
+                                                @endif
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
+
+                        {{-- Total Calculation and Bank Account --}}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                            <div>
+                                @if ($invoice->paymentAccount)
+                                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
+                                        <span class="font-bold text-slate-900 block mb-1">REKENING TRANSFER RESMI PANITIA:</span>
+                                        <div class="mt-2 text-slate-700 space-y-1">
+                                            <div>Bank: <strong>{{ $invoice->paymentAccount->bank_name }}</strong></div>
+                                            <div>No. Rekening: <strong class="text-sm font-mono text-orange-600">{{ $invoice->paymentAccount->account_number }}</strong></div>
+                                            <div>Atas Nama: <strong>{{ $invoice->paymentAccount->account_holder }}</strong></div>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between text-slate-600">
+                                    <span>Subtotal:</span>
+                                    <span class="font-medium">Rp {{ number_format($invoice->subtotal, 0, ',', '.') }}</span>
+                                </div>
+                                @if ($invoice->discount_total > 0)
+                                    <div class="flex justify-between text-emerald-700">
+                                        <span>Potongan Diskon:</span>
+                                        <span>- Rp {{ number_format($invoice->discount_total, 0, ',', '.') }}</span>
+                                    </div>
+                                @endif
+                                <div class="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-slate-900">
+                                    <span>Total Tagihan:</span>
+                                    <span class="text-orange-600">Rp {{ number_format($invoice->final_amount, 0, ',', '.') }}</span>
+                                </div>
+                                <div class="flex justify-between text-slate-600">
+                                    <span>Jumlah Telah Diverifikasi:</span>
+                                    <span class="font-bold text-emerald-700">Rp {{ number_format($invoice->paid_amount, 0, ',', '.') }}</span>
+                                </div>
+                                <div class="flex justify-between font-bold text-xs {{ max(0, $invoice->final_amount - $invoice->paid_amount) > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
+                                    <span>Sisa Tagihan:</span>
+                                    <span>Rp {{ number_format(max(0, $invoice->final_amount - $invoice->paid_amount), 0, ',', '.') }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Form Upload Bukti Pembayaran (If Not Fully Paid) --}}
+                    @if ($invoice->status !== \App\Enums\InvoiceStatus::PAID)
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
+                            <div class="border-b border-slate-100 pb-4 mb-6">
+                                <h3 class="text-base font-bold text-slate-900">Konfirmasi Pembayaran / Unggah Bukti Transfer</h3>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Setelah melakukan transfer, silakan lengkapi informasi pembayaran dan unggah struk/bukti transfer bank di bawah ini untuk diverifikasi bendahara panitia.
+                                </p>
+                            </div>
+
+                            <form wire:submit="uploadPaymentProofAction" class="space-y-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nominal Transfer (Rp)</label>
+                                        <input type="number" wire:model="payment_amount" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="Mis. 1500000">
+                                        @error('payment_amount') <span class="text-[11px] text-rose-600">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Bank Pengirim</label>
+                                        <input type="text" wire:model="payment_sender_bank" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="BCA / Mandiri / BNI">
+                                        @error('payment_sender_bank') <span class="text-[11px] text-rose-600">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nama Pemilik Rekening</label>
+                                        <input type="text" wire:model="payment_sender_name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="Nama di rekening pengirim">
+                                        @error('payment_sender_name') <span class="text-[11px] text-rose-600">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Foto Bukti Transfer (PDF/JPG/PNG)</label>
+                                        <input type="file" wire:model="paymentProof" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700">
+                                        @error('paymentProof') <span class="text-[11px] text-rose-600">{{ $message }}</span> @enderror
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-end pt-2">
+                                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition">
+                                        Kirim Bukti Pembayaran
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     @endif
 
-                    {{-- Diskon & Total --}}
-                    <div class="p-5 rounded-xl border border-slate-100 bg-slate-50/70 max-w-md ml-auto space-y-2 text-xs">
-                        <div class="flex justify-between text-slate-600">
-                            <span>Subtotal Biaya Tim:</span>
-                            <span class="font-medium">Rp {{ number_format($pricing['subtotal'], 0, ',', '.') }}</span>
+                    {{-- Tabel Riwayat Pembayaran --}}
+                    @if ($invoice->payments->isNotEmpty())
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
+                            <h3 class="text-base font-bold text-slate-900 mb-4">Riwayat Pembayaran & Verifikasi Transfer</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
+                                            <th class="py-3 px-3">Tanggal Unggah</th>
+                                            <th class="py-3 px-3">Nominal Transfer</th>
+                                            <th class="py-3 px-3">Bank & Pengirim</th>
+                                            <th class="py-3 px-3">Status Verifikasi</th>
+                                            <th class="py-3 px-3">Catatan Bendahara</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        @foreach ($invoice->payments as $pay)
+                                            <tr>
+                                                <td class="py-3 px-3 text-slate-600">{{ $pay->paid_at->format('d/m/Y H:i') }}</td>
+                                                <td class="py-3 px-3 font-bold text-slate-900">Rp {{ number_format($pay->amount, 0, ',', '.') }}</td>
+                                                <td class="py-3 px-3 text-slate-700">{{ $pay->sender_bank }} a.n. {{ $pay->sender_name }}</td>
+                                                <td class="py-3 px-3">
+                                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ $pay->status->color() === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($pay->status->color() === 'danger' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200') }}">
+                                                        {{ $pay->status->label() }}
+                                                    </span>
+                                                </td>
+                                                <td class="py-3 px-3 text-slate-500">{{ $pay->rejection_note ?? '-' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+                @else
+                    {{-- Proyeksi Simulasi Jika Invoice Belum Terbit --}}
+                    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
+                        <div class="border-b border-slate-100 pb-4 mb-6">
+                            <h2 class="text-lg font-bold text-slate-900">Estimasi Tagihan Pendaftaran</h2>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                                Perhitungan biaya sementara berdasarkan kategori tim yang dipilih. Invoice resmi akan diterbitkan oleh panitia pelaksana.
+                            </p>
                         </div>
 
-                        @if (!empty($pricing['discounts']))
-                            @foreach ($pricing['discounts'] as $disc)
-                                <div class="flex justify-between text-emerald-700">
-                                    <span>Potongan Diskon ({{ $disc['name'] }}):</span>
-                                    <span>- Rp {{ number_format($disc['amount'], 0, ',', '.') }}</span>
-                                </div>
-                            @endforeach
-                        @endif
+                        {{-- Tim yang didaftarkan --}}
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Rincian Tim Kontingen</h3>
+                        <div class="overflow-x-auto mb-6">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
+                                        <th class="py-3 px-3">Kategori</th>
+                                        <th class="py-3 px-3">Biaya Satuan</th>
+                                        <th class="py-3 px-3">Jumlah Tim</th>
+                                        <th class="py-3 px-3 text-right">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @forelse ($pricing['items'] as $item)
+                                        <tr>
+                                            <td class="py-3 px-3 font-semibold text-slate-900">{{ $item['category_name'] }}</td>
+                                            <td class="py-3 px-3 text-slate-600">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</td>
+                                            <td class="py-3 px-3 text-slate-600">{{ $item['count'] }} tim</td>
+                                            <td class="py-3 px-3 text-right font-bold text-slate-900">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="py-4 text-center text-slate-400">Belum ada tim yang didaftarkan.</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
 
-                        <div class="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-slate-900">
-                            <span>Estimasi Total Pembayaran:</span>
-                            <span class="text-orange-600">Rp {{ number_format($pricing['final_total'] + ($servicesTotal ?? 0), 0, ',', '.') }}</span>
+                        {{-- Diskon & Total --}}
+                        <div class="p-5 rounded-xl border border-slate-100 bg-slate-50/70 max-w-md ml-auto space-y-2 text-xs">
+                            <div class="flex justify-between text-slate-600">
+                                <span>Subtotal Biaya Tim:</span>
+                                <span class="font-medium">Rp {{ number_format($pricing['subtotal'], 0, ',', '.') }}</span>
+                            </div>
+
+                            @if (!empty($pricing['discounts']))
+                                @foreach ($pricing['discounts'] as $disc)
+                                    <div class="flex justify-between text-emerald-700">
+                                        <span>Potongan Diskon ({{ $disc['name'] }}):</span>
+                                        <span>- Rp {{ number_format($disc['amount'], 0, ',', '.') }}</span>
+                                    </div>
+                                @endforeach
+                            @endif
+
+                            <div class="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-slate-900">
+                                <span>Estimasi Total:</span>
+                                <span class="text-orange-600">Rp {{ number_format($pricing['final_total'], 0, ',', '.') }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-8 border-t border-slate-100 pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <div class="text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-lg border border-amber-200">
+                                Status: Menunggu konfirmasi penerbitan faktur tagihan resmi oleh bendahara panitia.
+                            </div>
+                            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">
+                                Cetak Estimasi
+                            </button>
                         </div>
                     </div>
-
-                    <div class="mt-8 border-t border-slate-100 pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        <div class="text-xs text-slate-500">
-                            Invoice resmi dan rekening pembayaran panitia akan diterbitkan setelah verifikasi LOI oleh panitia pelaksana.
-                        </div>
-                        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">
-                            Cetak Ringkasan
-                        </button>
-                    </div>
-                </div>
+                @endif
             </div>
         @endif
     </main>

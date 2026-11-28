@@ -26,10 +26,10 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Unggah berkas (disk privat), status verifikasi.
 
 ## Fase 4 — Verifikasi & Keuangan
-- [ ] Antrian verifikasi admin, tolak/setujui dengan catatan.
-- [ ] PricingService (biaya + diskon dinamis), invoice dengan snapshot, bukti bayar, tombol terbitkan ulang.
-- [ ] EligibilityChecker (block/warn) dan penandaan tim needs_review.
-- [ ] Ekspor Excel/PDF (roster, rekap peserta).
+- [x] Antrian verifikasi admin, tolak/setujui dengan catatan.
+- [x] PricingService (biaya + diskon dinamis), invoice dengan snapshot, bukti bayar, tombol terbitkan ulang.
+- [x] EligibilityChecker (block/warn) dan penandaan tim needs_review.
+- [x] Ekspor Excel/PDF (roster, rekap peserta).
 
 ## Fase 5 — Seeding & Pertandingan
 - [ ] Penetapan pot, drawing grup, bagan.
