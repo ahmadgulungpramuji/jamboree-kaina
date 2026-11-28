@@ -17,8 +17,8 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Halaman Pengaturan admin (Filament) dan Simulasi Tagihan.
 
 ## Fase 2 — Undangan & Rekrutmen (Admin)
-- [ ] CRUD sekolah, undangan, log follow-up, template pesan.
-- [ ] Magic link undangan, generator surat PDF.
+- [x] CRUD sekolah, undangan, log follow-up, template pesan.
+- [x] Magic link undangan, generator surat PDF.
 
 ## Fase 3 — Portal Pendaftar
 - [ ] Design tokens + layout publik + portal.

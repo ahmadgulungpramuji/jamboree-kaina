@@ -19,6 +19,8 @@ class DatabaseSeeder extends Seeder
             TournamentSeeder::class,
             SchoolSeeder::class,
             DocumentTemplateSeeder::class,
+            MessageTemplateSeeder::class,
+            InvitationSeeder::class,
             SettingSeeder::class,
         ]);
     }

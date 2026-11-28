@@ -11,9 +11,26 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $slug
+ * @property int $edition_year
+ * @property string $venue
+ * @property Carbon $starts_on
+ * @property Carbon $ends_on
+ * @property RegistrationMode $registration_mode
+ * @property ?Carbon $registration_opens_at
+ * @property ?Carbon $registration_closes_at
+ * @property ?Carbon $loi_deadline
+ * @property ?Carbon $roster_deadline
+ * @property ?Carbon $technical_meeting_at
+ * @property TournamentStatus $status
+ */
 class Tournament extends Model
 {
     /** @use HasFactory<TournamentFactory> */

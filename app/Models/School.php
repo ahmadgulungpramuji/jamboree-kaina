@@ -14,6 +14,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property ?array<int, string> $level_flags
+ * @property string $city
+ * @property ?string $regency
+ * @property string $province
+ * @property string $region_group
+ * @property ?string $achievement_notes
+ * @property ?string $contact_name
+ * @property ?string $phone
+ * @property ?string $email
+ */
 #[ScopedBy([SchoolScope::class])]
 class School extends Model
 {
