@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\CompetitionDivision;
+use App\Enums\EntryPath;
+use App\Enums\InvitationStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\TeamStatus;
 use App\Models\Category;
+use App\Models\Invitation;
 use App\Models\Registration;
 use Illuminate\Validation\ValidationException;
 
@@ -195,6 +199,7 @@ class SubmitLoi
 
         // Sync teams per category (supporting multiple teams per category)
         $existingTeamsByCat = $registration->teams()->orderBy('id')->get()->groupBy('category_id');
+        $invitation = $registration->invitation;
 
         foreach ($targetCounts as $catId => $targetCount) {
             $category = $categoriesById->get($catId);
@@ -211,15 +216,19 @@ class SubmitLoi
 
                 $existingTeam = $existing->get($slotIdx);
                 if ($existingTeam) {
+                    // Preserve existing competition_division so admin manual overrides are not overwritten
                     $updateData = ['team_label' => $teamLabel];
                     if ($hasEstimateKey) {
                         $updateData['estimated_players'] = $estimateVal;
                     }
                     $existingTeam->update($updateData);
                 } else {
+                    $division = $this->resolveInitialDivision($registration, $invitation, $category->id, $slotIdx);
+
                     $registration->teams()->create([
                         'category_id' => $category->id,
                         'team_label' => $teamLabel,
+                        'competition_division' => $division,
                         'estimated_players' => $estimateVal,
                         'status' => TeamStatus::DRAFT,
                     ]);
@@ -261,5 +270,34 @@ class SubmitLoi
         }
 
         return $registration->fresh(['teams.category', 'services.servicePackage']);
+    }
+
+    /**
+     * Resolve initial competition division for a newly created team based on invitation eligibility.
+     */
+    private function resolveInitialDivision(
+        Registration $registration,
+        ?Invitation $invitation,
+        int $categoryId,
+        int $slotIdx
+    ): CompetitionDivision {
+        if ($registration->entry_path !== EntryPath::INVITED || $invitation === null) {
+            return CompetitionDivision::OPEN;
+        }
+
+        if ($invitation->status === InvitationStatus::DECLINED) {
+            return CompetitionDivision::OPEN;
+        }
+
+        $invitedCats = $invitation->invited_category_ids;
+        $isCategoryInvited = ($invitedCats === null || $invitedCats === [])
+            ? true
+            : in_array($categoryId, array_map('intval', $invitedCats), true);
+
+        $isSlotInvited = $slotIdx === 0 || (bool) $invitation->second_team_invited;
+
+        return ($isCategoryInvited && $isSlotInvited)
+            ? CompetitionDivision::INVITED
+            : CompetitionDivision::OPEN;
     }
 }

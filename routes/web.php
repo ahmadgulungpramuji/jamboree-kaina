@@ -14,6 +14,7 @@ use App\Http\Controllers\Public\RosterDownloadController;
 use App\Http\Controllers\Public\TournamentScheduleController;
 use App\Http\Middleware\EnsureRegistrant;
 use App\Livewire\Portal\Dashboard;
+use App\Livewire\Portal\TeamBrackets;
 use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,10 @@ Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf']
 Route::get('/portal', Dashboard::class)
     ->middleware([EnsureRegistrant::class, 'throttle:60,1'])
     ->name('portal.dashboard');
+
+Route::get('/portal/bagan', TeamBrackets::class)
+    ->middleware([EnsureRegistrant::class, 'throttle:60,1'])
+    ->name('portal.brackets');
 
 Route::middleware([EnsureRegistrant::class, 'throttle:120,1'])->prefix('portal/lookup')->name('portal.lookup.')->group(function () {
     Route::get('/sekolah', [ApiLookupController::class, 'schools'])->name('schools');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\CompetitionDivision;
 use App\Enums\MatchRound;
 use App\Enums\MatchStatus;
 use App\Models\Category;
@@ -20,10 +21,18 @@ class GenerateGroupSchedule
      *
      * @return Collection<int, TournamentMatch>
      */
-    public function execute(Category $category, ?Carbon $startDate = null): Collection
-    {
+    public function execute(
+        Category $category,
+        ?Carbon $startDate = null,
+        CompetitionDivision|string $division = CompetitionDivision::INVITED
+    ): Collection {
+        $divisionEnum = $division instanceof CompetitionDivision
+            ? $division
+            : CompetitionDivision::from($division);
+
         $groups = TournamentGroup::query()
             ->where('category_id', $category->id)
+            ->where('division', $divisionEnum->value)
             ->with(['teams.registration.school'])
             ->get();
 
@@ -67,6 +76,7 @@ class GenerateGroupSchedule
 
                     TournamentMatch::create([
                         'category_id' => $category->id,
+                        'division' => $divisionEnum->value,
                         'tournament_group_id' => $group->id,
                         'round' => MatchRound::GROUP_STAGE,
                         'match_number' => $currentMatchNumber++,
@@ -97,6 +107,7 @@ class GenerateGroupSchedule
 
         return TournamentMatch::query()
             ->where('category_id', $category->id)
+            ->where('division', $divisionEnum->value)
             ->where('round', MatchRound::GROUP_STAGE)
             ->with(['homeTeam.registration.school', 'awayTeam.registration.school', 'tournamentGroup'])
             ->orderBy('match_number')

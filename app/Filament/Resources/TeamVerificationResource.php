@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Filament\Resources;
 
 use App\Actions\VerifyTeam;
+use App\Enums\CompetitionDivision;
 use App\Enums\TeamStatus;
 use App\Filament\Resources\TeamVerificationResource\Pages;
 use App\Models\Team;
 use App\Services\EligibilityChecker;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -20,6 +23,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class TeamVerificationResource extends Resource
@@ -71,6 +76,15 @@ class TeamVerificationResource extends Resource
                     ->label('Kategori')
                     ->badge()
                     ->color('primary'),
+                TextColumn::make('team_label')
+                    ->label('Label Tim')
+                    ->placeholder('Tim A'),
+                TextColumn::make('competition_division')
+                    ->label('Divisi')
+                    ->badge()
+                    ->formatStateUsing(fn (?CompetitionDivision $state): string => $state?->label() ?? 'Divisi Umum')
+                    ->color(fn (?CompetitionDivision $state): string => $state?->color() ?? 'info')
+                    ->sortable(),
                 TextColumn::make('status')
                     ->label('Status Roster')
                     ->badge()
@@ -106,6 +120,12 @@ class TeamVerificationResource extends Resource
                 SelectFilter::make('status')
                     ->options(TeamStatus::class)
                     ->label('Status Roster'),
+                SelectFilter::make('competition_division')
+                    ->options([
+                        CompetitionDivision::INVITED->value => CompetitionDivision::INVITED->label(),
+                        CompetitionDivision::OPEN->value => CompetitionDivision::OPEN->label(),
+                    ])
+                    ->label('Divisi Kompetisi'),
                 TernaryFilter::make('needs_review')
                     ->label('Status Tinjauan Khusus'),
             ])
@@ -171,12 +191,75 @@ class TeamVerificationResource extends Resource
                                 ->send();
                         }
                     }),
+                Action::make('toggleDivision')
+                    ->label('Ubah Divisi')
+                    ->icon('heroicon-o-arrows-right-left')
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalHeading('Ubah Divisi Kompetisi Tim')
+                    ->modalDescription(fn (Team $record): string => sprintf(
+                        'Pindahkan tim %s dari %s ke %s?',
+                        $record->school_display_name,
+                        $record->competition_division->label(),
+                        $record->competition_division === CompetitionDivision::INVITED
+                            ? CompetitionDivision::OPEN->label()
+                            : CompetitionDivision::INVITED->label()
+                    ))
+                    ->action(function (Team $record): void {
+                        $newDivision = $record->competition_division === CompetitionDivision::INVITED
+                            ? CompetitionDivision::OPEN
+                            : CompetitionDivision::INVITED;
+                        $record->update(['competition_division' => $newDivision]);
+                        Notification::make()
+                            ->title('Divisi Tim Diperbarui')
+                            ->body("Tim {$record->school_display_name} dipindahkan ke {$newDivision->label()}.")
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('downloadRosterPdf')
                     ->label('Cetak Form')
                     ->icon('heroicon-o-document-text')
                     ->color('gray')
                     ->url(fn (Team $record): string => route('teams.roster_pdf', $record))
                     ->openUrlInNewTab(),
+            ])
+            ->bulkActions([
+                BulkActionGroup::make([
+                    BulkAction::make('markInvited')
+                        ->label('Tandai sebagai Divisi Undangan')
+                        ->icon('heroicon-o-star')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records): void {
+                            $records->each(function (Model $team): void {
+                                if ($team instanceof Team) {
+                                    $team->update(['competition_division' => CompetitionDivision::INVITED]);
+                                }
+                            });
+                            Notification::make()
+                                ->title('Divisi Tim Diperbarui')
+                                ->body("{$records->count()} tim ditandai sebagai Divisi Undangan.")
+                                ->success()
+                                ->send();
+                        }),
+                    BulkAction::make('markOpen')
+                        ->label('Tandai sebagai Divisi Umum')
+                        ->icon('heroicon-o-users')
+                        ->color('info')
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records): void {
+                            $records->each(function (Model $team): void {
+                                if ($team instanceof Team) {
+                                    $team->update(['competition_division' => CompetitionDivision::OPEN]);
+                                }
+                            });
+                            Notification::make()
+                                ->title('Divisi Tim Diperbarui')
+                                ->body("{$records->count()} tim ditandai sebagai Divisi Umum.")
+                                ->success()
+                                ->send();
+                        }),
+                ]),
             ]);
     }
 

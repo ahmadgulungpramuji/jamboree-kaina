@@ -11,7 +11,7 @@
         default => 'h-9 w-9 rounded-[11px]',
     };
 @endphp
-<div {{ $attributes->merge(['class' => 'inline-flex items-center gap-3']) }}>
+<div {{ $attributes->merge(['class' => 'inline-flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full']) }}>
     <span class="{{ $boxSize }} bg-accent text-accent-fg inline-flex items-center justify-center shrink-0 shadow-xs">
         <svg class="w-5 h-5" viewBox="0 0 36 36" fill="none" aria-hidden="true">
             <circle cx="18" cy="18" r="10.5" stroke="currentColor" stroke-width="1.85" stroke-opacity="0.96"/>

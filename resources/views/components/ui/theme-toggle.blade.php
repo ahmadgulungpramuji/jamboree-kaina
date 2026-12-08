@@ -3,7 +3,7 @@
     data-theme-toggle
     aria-label="Ubah tema tampilan (Terang / Gelap)"
     aria-pressed="false"
-    {{ $attributes->merge(['class' => 'pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface text-ink-muted hover:text-ink']) }}
+    {{ $attributes->merge(['class' => 'pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-muted hover:text-ink']) }}
 >
     {{-- Sun icon (shown in dark mode to switch to light) --}}
     <svg class="hidden dark:block h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CompetitionDivision;
 use Database\Factories\TournamentGroupFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 /**
  * @property int $id
  * @property int $category_id
+ * @property CompetitionDivision $division
  * @property string $name
  * @property Category $category
  */
@@ -28,8 +30,19 @@ class TournamentGroup extends Model
      */
     protected $fillable = [
         'category_id',
+        'division',
         'name',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'division' => CompetitionDivision::class,
+        ];
+    }
 
     /**
      * @return BelongsTo<Category, $this>

@@ -9,6 +9,7 @@ use App\Enums\InvitationStatus;
 use App\Enums\SeedingPot;
 use App\Filament\Resources\InvitationResource\Pages;
 use App\Filament\Resources\InvitationResource\RelationManagers\LogsRelationManager;
+use App\Models\Category;
 use App\Models\Invitation;
 use App\Models\MessageTemplate;
 use App\Services\WhatsAppLinkBuilder;
@@ -90,6 +91,16 @@ class InvitationResource extends Resource
                             Toggle::make('is_seeded')
                                 ->label('Tim Jalur Prestasi (Seeded Team)')
                                 ->default(true),
+                            Toggle::make('second_team_invited')
+                                ->label('Tim B (Tim Kedua) Ikut Undangan')
+                                ->helperText('Jika nonaktif, Tim B di kategori yang sama otomatis masuk jalur umum.')
+                                ->default(false),
+                            Select::make('invited_category_ids')
+                                ->label('Kategori yang Diundang')
+                                ->multiple()
+                                ->options(fn (): array => Category::query()->get()->pluck('display_name', 'id')->all())
+                                ->helperText('Kosongkan jika seluruh kategori yang dipilih sekolah dianggap undangan.')
+                                ->columnSpanFull(),
                             DateTimePicker::make('sent_at')
                                 ->label('Waktu Terkirim'),
                             DateTimePicker::make('responded_at')

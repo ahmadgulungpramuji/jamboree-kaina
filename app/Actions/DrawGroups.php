@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\CompetitionDivision;
 use App\Enums\SeedingPot;
 use App\Enums\TeamStatus;
 use App\Models\Category;
@@ -19,29 +20,40 @@ class DrawGroups
      *
      * @return Collection<int, TournamentGroup>
      */
-    public function execute(Category $category, int $groupCount = 2): Collection
-    {
+    public function execute(
+        Category $category,
+        int $groupCount = 2,
+        CompetitionDivision|string $division = CompetitionDivision::INVITED
+    ): Collection {
+        $divisionEnum = $division instanceof CompetitionDivision
+            ? $division
+            : CompetitionDivision::from($division);
+
         if ($groupCount < 1) {
             throw ValidationException::withMessages([
                 'group_count' => 'Jumlah grup minimal adalah 1.',
             ]);
         }
 
-        // Fetch verified teams (or teams ready for drawing)
+        // Fetch verified teams (or teams ready for drawing) for the target division
         $teams = Team::query()
             ->where('category_id', $category->id)
+            ->where('competition_division', $divisionEnum->value)
             ->whereIn('status', [TeamStatus::VERIFIED, TeamStatus::ROSTER_SUBMITTED])
             ->with(['registration.school'])
             ->get();
 
         if ($teams->isEmpty()) {
             throw ValidationException::withMessages([
-                'teams' => 'Belum ada tim terverifikasi pada kategori ini untuk dilakukan drawing.',
+                'teams' => 'Belum ada tim terverifikasi pada kategori & divisi ini untuk dilakukan drawing.',
             ]);
         }
 
-        // Reset existing groups and team assignments for this category
-        $existingGroupIds = TournamentGroup::query()->where('category_id', $category->id)->pluck('id');
+        // Reset existing groups and team assignments for this category + division only
+        $existingGroupIds = TournamentGroup::query()
+            ->where('category_id', $category->id)
+            ->where('division', $divisionEnum->value)
+            ->pluck('id');
         Team::query()->whereIn('id', $teams->pluck('id'))->update(['tournament_group_id' => null]);
         TournamentGroup::query()->whereIn('id', $existingGroupIds)->delete();
 
@@ -53,6 +65,7 @@ class DrawGroups
             $name = 'Grup '.$groupLetters[$i];
             $groups[] = TournamentGroup::create([
                 'category_id' => $category->id,
+                'division' => $divisionEnum->value,
                 'name' => $name,
             ]);
         }
@@ -142,11 +155,16 @@ class DrawGroups
             ->performedOn($category)
             ->withProperties([
                 'action' => 'draw_groups',
+                'division' => $divisionEnum->value,
                 'group_count' => $groupCount,
                 'team_count' => $teams->count(),
             ])
             ->log('Melakukan pengundian (drawing) pembagian grup');
 
-        return TournamentGroup::query()->where('category_id', $category->id)->with('teams.registration.school')->get();
+        return TournamentGroup::query()
+            ->where('category_id', $category->id)
+            ->where('division', $divisionEnum->value)
+            ->with('teams.registration.school')
+            ->get();
     }
 }

@@ -16,6 +16,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -109,6 +110,21 @@ class TournamentResource extends Resource
                                 ->label('Batas Akhir Roster & Berkas'),
                             DateTimePicker::make('technical_meeting_at')
                                 ->label('Jadwal Technical Meeting'),
+                        ]),
+                    ]),
+                Section::make('Pengaturan Biaya & Deposit Divisi Undangan')
+                    ->description('Aturan biaya registrasi & cash deposit untuk tim undangan.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            Toggle::make('invited_registration_free')
+                                ->label('Gratis Biaya Registrasi Tim Undangan')
+                                ->default(true),
+                            TextInput::make('invited_deposit_amount')
+                                ->label('Nominal Cash Deposit per Tim (Rp)')
+                                ->numeric()
+                                ->prefix('Rp')
+                                ->default(500000)
+                                ->required(),
                         ]),
                     ]),
             ]);

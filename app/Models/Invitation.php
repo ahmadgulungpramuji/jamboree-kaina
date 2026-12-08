@@ -27,6 +27,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property InvitationStatus $status
  * @property bool $is_seeded
  * @property ?SeedingPot $suggested_pot
+ * @property ?array<int, int> $invited_category_ids
+ * @property bool $second_team_invited
  * @property ?Carbon $sent_at
  * @property ?Carbon $responded_at
  * @property string $token
@@ -49,6 +51,8 @@ class Invitation extends Model
         'status',
         'is_seeded',
         'suggested_pot',
+        'invited_category_ids',
+        'second_team_invited',
         'sent_at',
         'responded_at',
         'token',
@@ -63,6 +67,8 @@ class Invitation extends Model
             'status' => InvitationStatus::class,
             'is_seeded' => 'boolean',
             'suggested_pot' => SeedingPot::class,
+            'invited_category_ids' => 'array',
+            'second_team_invited' => 'boolean',
             'sent_at' => 'datetime',
             'responded_at' => 'datetime',
         ];

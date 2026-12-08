@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Actions\DrawGroups;
 use App\Actions\GenerateGroupSchedule;
 use App\Actions\UpdateMatchScore;
+use App\Enums\CompetitionDivision;
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
 use App\Enums\MatchStatus;
@@ -40,16 +41,16 @@ test('draw groups distributes pot 1 and pot 2 teams across groups', function () 
     $schoolIndramayu1 = School::factory()->create(['city' => 'Kabupaten Indramayu']);
 
     // 2 Pot 1 teams, 2 Pot 2 teams
-    $team1 = Team::factory()->create(['category_id' => $category->id, 'pot' => SeedingPot::POT_1, 'status' => TeamStatus::VERIFIED]);
+    $team1 = Team::factory()->create(['category_id' => $category->id, 'competition_division' => CompetitionDivision::INVITED, 'pot' => SeedingPot::POT_1, 'status' => TeamStatus::VERIFIED]);
     $team1->registration->update(['school_id' => $schoolBandung1->id]);
 
-    $team2 = Team::factory()->create(['category_id' => $category->id, 'pot' => SeedingPot::POT_1, 'status' => TeamStatus::VERIFIED]);
+    $team2 = Team::factory()->create(['category_id' => $category->id, 'competition_division' => CompetitionDivision::INVITED, 'pot' => SeedingPot::POT_1, 'status' => TeamStatus::VERIFIED]);
     $team2->registration->update(['school_id' => $schoolCirebon1->id]);
 
-    $team3 = Team::factory()->create(['category_id' => $category->id, 'pot' => SeedingPot::POT_2, 'status' => TeamStatus::VERIFIED]);
+    $team3 = Team::factory()->create(['category_id' => $category->id, 'competition_division' => CompetitionDivision::INVITED, 'pot' => SeedingPot::POT_2, 'status' => TeamStatus::VERIFIED]);
     $team3->registration->update(['school_id' => $schoolBandung2->id]);
 
-    $team4 = Team::factory()->create(['category_id' => $category->id, 'pot' => SeedingPot::POT_2, 'status' => TeamStatus::VERIFIED]);
+    $team4 = Team::factory()->create(['category_id' => $category->id, 'competition_division' => CompetitionDivision::INVITED, 'pot' => SeedingPot::POT_2, 'status' => TeamStatus::VERIFIED]);
     $team4->registration->update(['school_id' => $schoolIndramayu1->id]);
 
     $drawer = app(DrawGroups::class);

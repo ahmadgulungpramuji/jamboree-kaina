@@ -22,6 +22,17 @@ class UpdateMatchScore
             'notes' => $notes ?? $match->notes,
         ]);
 
+        // Advance winner to next knockout match if linked
+        if ($match->next_match_id !== null && $homeScore !== $awayScore) {
+            $winnerId = $homeScore > $awayScore ? $match->home_team_id : $match->away_team_id;
+            $nextMatch = TournamentMatch::query()->find($match->next_match_id);
+
+            if ($nextMatch !== null && $winnerId !== null) {
+                $slotField = (($match->match_order ?? 1) % 2 === 1) ? 'home_team_id' : 'away_team_id';
+                $nextMatch->update([$slotField => $winnerId]);
+            }
+        }
+
         activity()
             ->performedOn($match)
             ->causedBy($scorer)

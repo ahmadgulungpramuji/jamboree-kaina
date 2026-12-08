@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\CompetitionDivision;
 use App\Enums\InvoiceStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\Invoice;
@@ -33,13 +34,18 @@ class GenerateInvoice
             ]);
         }
 
-        // Calculate pricing projection
-        $categoryCounts = [];
+        // Calculate pricing projection split by competition division
+        $openCategoryCounts = [];
+        $invitedCategoryCounts = [];
         foreach ($teams as $team) {
-            $categoryCounts[$team->category_id] = ($categoryCounts[$team->category_id] ?? 0) + 1;
+            if ($team->competition_division === CompetitionDivision::INVITED) {
+                $invitedCategoryCounts[$team->category_id] = ($invitedCategoryCounts[$team->category_id] ?? 0) + 1;
+            } else {
+                $openCategoryCounts[$team->category_id] = ($openCategoryCounts[$team->category_id] ?? 0) + 1;
+            }
         }
 
-        $pricing = $this->pricingService->calculate($tournament->id, $categoryCounts);
+        $pricing = $this->pricingService->calculate($tournament->id, $openCategoryCounts, $invitedCategoryCounts);
 
         // Find payment account
         $paymentAccount = null;
@@ -63,6 +69,7 @@ class GenerateInvoice
             'status' => InvoiceStatus::UNPAID,
             'subtotal' => $pricing['subtotal'],
             'discount_total' => $pricing['discount_total'],
+            'deposit_total' => $pricing['deposit_total'],
             'final_amount' => $pricing['final_total'],
             'paid_amount' => 0,
             'issued_at' => now(),
@@ -78,6 +85,17 @@ class GenerateInvoice
                 'unit_price' => $item['unit_price'],
                 'quantity' => $item['count'],
                 'subtotal' => $item['subtotal'],
+            ]);
+        }
+
+        // Save Cash Deposit Items
+        foreach ($pricing['deposit_items'] as $depItem) {
+            $invoice->items()->create([
+                'item_type' => 'deposit',
+                'description' => sprintf('Cash Deposit %s (%d Tim — Dikembalikan saat daftar ulang)', $depItem['category_name'], $depItem['count']),
+                'unit_price' => $depItem['unit_price'],
+                'quantity' => $depItem['count'],
+                'subtotal' => $depItem['subtotal'],
             ]);
         }
 

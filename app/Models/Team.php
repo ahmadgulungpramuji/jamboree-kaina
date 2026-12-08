@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CompetitionDivision;
 use App\Enums\SeedingPot;
 use App\Enums\TeamStatus;
 use Database\Factories\TeamFactory;
@@ -22,6 +23,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $registration_id
  * @property int $category_id
  * @property ?string $team_label
+ * @property CompetitionDivision $competition_division
  * @property ?int $estimated_players
  * @property TeamStatus $status
  * @property ?SeedingPot $pot
@@ -50,6 +52,7 @@ class Team extends Model
         'registration_id',
         'category_id',
         'team_label',
+        'competition_division',
         'estimated_players',
         'tournament_group_id',
         'status',
@@ -70,6 +73,7 @@ class Team extends Model
     {
         return [
             'estimated_players' => 'integer',
+            'competition_division' => CompetitionDivision::class,
             'status' => TeamStatus::class,
             'pot' => SeedingPot::class,
             'needs_review' => 'boolean',

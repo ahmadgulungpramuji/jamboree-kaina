@@ -24,6 +24,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  * @property RegistrationMode $registration_mode
+ * @property bool $invited_registration_free
+ * @property int $invited_deposit_amount
  * @property ?Carbon $registration_opens_at
  * @property ?Carbon $registration_closes_at
  * @property ?Carbon $loi_deadline
@@ -47,6 +49,8 @@ class Tournament extends Model
         'starts_on',
         'ends_on',
         'registration_mode',
+        'invited_registration_free',
+        'invited_deposit_amount',
         'registration_opens_at',
         'registration_closes_at',
         'loi_deadline',
@@ -65,6 +69,8 @@ class Tournament extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'registration_mode' => RegistrationMode::class,
+            'invited_registration_free' => 'boolean',
+            'invited_deposit_amount' => 'integer',
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
             'loi_deadline' => 'datetime',

@@ -6,7 +6,7 @@
         ? 'Kota belum diisi'
         : $school->city;
 @endphp
-<div class="min-h-dvh flex flex-col pb-28 sm:pb-16">
+<div class="min-h-dvh flex flex-col pb-28 sm:pb-16 overflow-x-clip">
     {{-- Global Livewire Top Progress Indicator --}}
     <div wire:loading.delay.shortest class="fixed top-0 inset-x-0 z-50 h-0.5 bg-accent/25 overflow-hidden">
         <div class="h-full w-1/2 bg-accent animate-pulse"></div>
@@ -15,12 +15,15 @@
     {{-- Sticky Translucent Header --}}
     <header class="sticky top-0 z-40 glass-chrome border-b border-line pt-[env(safe-area-inset-top,0px)] no-print">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <a href="{{ route('home') }}" class="pressable inline-flex items-center min-w-0 rounded-xl">
+            <a href="{{ route('home') }}" class="pressable inline-flex items-center flex-1 min-w-0 rounded-xl">
                 <x-ui.brand-mark title="Portal Pendaftar" :subtitle="$displaySchoolName" />
             </a>
 
-            <div class="flex items-center gap-2 sm:gap-3">
-                <a href="{{ route('schedule.index') }}" class="hidden md:inline-flex btn-ghost text-xs">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <a href="{{ route('portal.brackets') }}" class="hidden md:inline-flex btn-ghost text-xs whitespace-nowrap">
+                    Bagan &amp; Jadwal Tim
+                </a>
+                <a href="{{ route('schedule.index') }}" class="hidden md:inline-flex btn-ghost text-xs whitespace-nowrap">
                     Jadwal &amp; Klasemen
                 </a>
 
@@ -31,9 +34,9 @@
                     <span class="text-[11px] text-ink-muted block leading-tight">{{ $tournament->name }}</span>
                 </div>
 
-                <form method="POST" action="{{ route('logout') }}">
+                <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                     @csrf
-                    <button type="submit" class="pressable inline-flex min-h-[40px] items-center justify-center rounded-xl border border-line bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30">
+                    <button type="submit" class="pressable inline-flex min-h-[40px] items-center justify-center rounded-xl border border-line bg-surface px-3 sm:px-3.5 text-xs font-semibold text-ink-muted whitespace-nowrap hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30">
                         Keluar
                     </button>
                 </form>
@@ -82,21 +85,29 @@
                     <p class="text-xs sm:text-sm text-ink-muted">
                         {{ $displaySchoolCity }} &middot; Jenjang: {{ !empty($school->level_flags) ? strtoupper(implode('/', $school->level_flags)) : 'Belum dipilih' }}
                     </p>
+                    <div class="md:hidden flex flex-wrap items-center gap-2 pt-1">
+                        <a href="{{ route('portal.brackets') }}" class="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-muted/60 px-3 py-1.5 text-xs font-semibold text-ink hover:border-line-strong">
+                            Bagan &amp; Jadwal Tim
+                        </a>
+                        <a href="{{ route('schedule.index') }}" class="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-muted/60 px-3 py-1.5 text-xs font-semibold text-ink-muted hover:text-ink hover:border-line-strong">
+                            Jadwal &amp; Klasemen
+                        </a>
+                    </div>
                 </div>
 
                 {{-- Deadlines + Completion Pill --}}
-                <div class="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
-                    <div class="rounded-xl border border-line bg-surface-muted/60 px-3.5 py-2.5">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-ink-subtle block">Tenggat LOI</span>
-                        <span class="text-xs sm:text-sm font-bold text-ink tabular-nums">{{ $tournament->loi_deadline ? $tournament->loi_deadline->translatedFormat('d M Y') : '14 Des 2026' }}</span>
+                <div class="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+                    <div class="rounded-xl border border-line bg-surface-muted/60 px-2.5 py-2 sm:px-3.5 sm:py-2.5 min-w-0">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-ink-subtle block truncate">Tenggat LOI</span>
+                        <span class="text-[11px] sm:text-sm font-bold text-ink tabular-nums block">{{ $tournament->loi_deadline ? $tournament->loi_deadline->translatedFormat('d M Y') : '14 Des 2026' }}</span>
                     </div>
-                    <div class="rounded-xl border border-line bg-surface-muted/60 px-3.5 py-2.5">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-ink-subtle block">Tenggat Roster</span>
-                        <span class="text-xs sm:text-sm font-bold text-ink tabular-nums">{{ $tournament->roster_deadline ? $tournament->roster_deadline->translatedFormat('d M Y') : '10 Jan 2027' }}</span>
+                    <div class="rounded-xl border border-line bg-surface-muted/60 px-2.5 py-2 sm:px-3.5 sm:py-2.5 min-w-0">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-ink-subtle block truncate">Tenggat Roster</span>
+                        <span class="text-[11px] sm:text-sm font-bold text-ink tabular-nums block">{{ $tournament->roster_deadline ? $tournament->roster_deadline->translatedFormat('d M Y') : '10 Jan 2027' }}</span>
                     </div>
-                    <div class="rounded-xl border border-accent-border bg-accent-soft px-3.5 py-2.5">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-accent block">Progres</span>
-                        <span class="text-xs sm:text-sm font-extrabold text-ink tabular-nums">{{ $completionStats['completed'] }}/{{ $completionStats['total'] }} Tahap</span>
+                    <div class="rounded-xl border border-accent-border bg-accent-soft px-2.5 py-2 sm:px-3.5 sm:py-2.5 min-w-0">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-accent block truncate">Progres</span>
+                        <span class="text-[11px] sm:text-sm font-extrabold text-ink tabular-nums block">{{ $completionStats['completed'] }}/{{ $completionStats['total'] }} Tahap</span>
                     </div>
                 </div>
             </div>

@@ -7,10 +7,12 @@ namespace App\Livewire\Portal;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
+use App\Enums\CompetitionDivision;
 use App\Enums\DiscountStatus;
 use App\Enums\DocumentType;
 use App\Enums\EducationLevel;
 use App\Enums\EntryPath;
+use App\Enums\InvitationStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\OfficialRole;
 use App\Enums\PaymentStatus;
@@ -1084,22 +1086,51 @@ class Dashboard extends Component
         $servicePackages = ServicePackage::query()->where('is_active', true)->get();
         $packagePrices = $servicePackages->keyBy('id');
 
-        // Saved pricing projection (from persisted teams)
-        $categoryCounts = [];
+        // Saved pricing projection (from persisted teams, split by division)
+        $openCategoryCounts = [];
+        $invitedCategoryCounts = [];
         foreach ($registration->teams as $team) {
-            $categoryCounts[$team->category_id] = ($categoryCounts[$team->category_id] ?? 0) + 1;
-        }
-        $pricing = $pricingService->calculate($this->tournamentId, $categoryCounts);
-
-        // Live LOI pricing projection (from currently checked categories & selected services)
-        $liveCategoryCounts = [];
-        foreach ($this->selectedCategories as $catId) {
-            $id = (int) $catId;
-            if ($id > 0) {
-                $liveCategoryCounts[$id] = ($liveCategoryCounts[$id] ?? 0) + 1;
+            if ($team->competition_division === CompetitionDivision::INVITED) {
+                $invitedCategoryCounts[$team->category_id] = ($invitedCategoryCounts[$team->category_id] ?? 0) + 1;
+            } else {
+                $openCategoryCounts[$team->category_id] = ($openCategoryCounts[$team->category_id] ?? 0) + 1;
             }
         }
-        $livePricing = $pricingService->calculate($this->tournamentId, $liveCategoryCounts);
+        $pricing = $pricingService->calculate($this->tournamentId, $openCategoryCounts, $invitedCategoryCounts);
+
+        // Live LOI pricing projection (from currently checked categories & selected services)
+        $liveOpenCounts = [];
+        $liveInvitedCounts = [];
+        $invitation = $registration->invitation;
+        $isInvitedEntry = $registration->entry_path === EntryPath::INVITED && $invitation !== null && $invitation->status !== InvitationStatus::DECLINED;
+        $invitedCats = $invitation?->invited_category_ids;
+        $existingTeamsByCat = $registration->teams->groupBy('category_id');
+        $slotCounters = [];
+
+        foreach ($this->selectedCategories as $catId) {
+            $id = (int) $catId;
+            if ($id <= 0) {
+                continue;
+            }
+            $slotIdx = $slotCounters[$id] ?? 0;
+            $slotCounters[$id] = $slotIdx + 1;
+
+            $existingTeam = $existingTeamsByCat->get($id)?->values()->get($slotIdx);
+            if ($existingTeam !== null) {
+                $isInvited = $existingTeam->competition_division === CompetitionDivision::INVITED;
+            } else {
+                $isCatInvited = $isInvitedEntry && (($invitedCats === null || $invitedCats === []) ? true : in_array($id, array_map('intval', $invitedCats), true));
+                $isSlotInvited = $slotIdx === 0 || ($invitation !== null && $invitation->second_team_invited);
+                $isInvited = $isCatInvited && $isSlotInvited;
+            }
+
+            if ($isInvited) {
+                $liveInvitedCounts[$id] = ($liveInvitedCounts[$id] ?? 0) + 1;
+            } else {
+                $liveOpenCounts[$id] = ($liveOpenCounts[$id] ?? 0) + 1;
+            }
+        }
+        $livePricing = $pricingService->calculate($this->tournamentId, $liveOpenCounts, $liveInvitedCounts);
 
         $servicesTotal = 0;
         foreach ($this->selectedServices as $pkgId => $qty) {

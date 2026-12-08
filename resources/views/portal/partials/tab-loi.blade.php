@@ -441,9 +441,9 @@
                                     type="button"
                                     @click="setJenis(opt.v)"
                                     :class="jenisFilter === opt.v
-                                        ? 'bg-accent text-white border-accent'
-                                        : 'bg-surface text-ink-muted border-line hover:text-ink'"
-                                    class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors"
+                                        ? 'bg-accent text-white border-accent shadow-xs'
+                                        : 'bg-surface text-ink-muted border-line hover:text-ink hover:border-ink/30'"
+                                    class="cursor-pointer px-2.5 py-1 rounded-full text-[11px] font-semibold border transition duration-150 ease-out active:scale-[0.97]"
                                     x-text="opt.l"
                                 ></button>
                             </template>
@@ -465,7 +465,7 @@
                                 type="button"
                                 x-show="searchQuery.length > 0 && !searching"
                                 @click="searchQuery = ''; searchResults = []; hasSearched = false;"
-                                class="text-[11px] font-medium text-ink-muted hover:text-ink"
+                                class="cursor-pointer text-[11px] font-medium text-ink-muted hover:text-ink transition-colors"
                             >
                                 Bersihkan
                             </button>
@@ -482,10 +482,10 @@
                                 type="button"
                                 @click="pickSchool(item)"
                                 :disabled="selectingNpsn === item.npsn"
-                                class="w-full text-left px-3 py-2.5 hover:bg-surface-subtle transition-colors flex items-center justify-between gap-3 disabled:opacity-60"
+                                class="group w-full text-left px-3.5 py-2.5 cursor-pointer hover:bg-surface-subtle/90 active:bg-surface-subtle active:scale-[0.995] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 transition duration-150 ease-out flex items-center justify-between gap-3 disabled:opacity-60 disabled:cursor-wait"
                             >
                                 <div class="min-w-0">
-                                    <p class="text-xs font-semibold text-ink truncate">
+                                    <p class="text-xs font-semibold text-ink group-hover:text-accent transition-colors duration-150 truncate">
                                         <span x-text="item.name"></span>
                                         <span x-show="item.regency_name" class="font-normal text-ink-muted" x-text="' — ' + item.regency_name"></span>
                                     </p>
@@ -496,7 +496,7 @@
                                         <span x-show="item.province_name"> &middot; <span x-text="item.province_name"></span></span>
                                     </p>
                                 </div>
-                                <span class="shrink-0 text-[11px] font-semibold text-accent" x-text="selectingNpsn === item.npsn ? 'Memuat...' : 'Pilih'"></span>
+                                <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold text-accent bg-accent/10 group-hover:bg-accent group-hover:text-white transition-colors duration-150" x-text="selectingNpsn === item.npsn ? 'Memuat...' : 'Pilih'"></span>
                             </button>
                         </template>
                     </div>
@@ -768,46 +768,54 @@
                 @foreach ($categories as $cat)
                     <template x-for="slotIdx in Array.from({ length: getTeamCount({{ $cat->id }}) }, (_, i) => i)" :key="'slot-' + {{ $cat->id }} + '-' + slotIdx">
                         <div
-                            class="rounded-2xl border border-line bg-surface-muted/35 p-3.5 flex items-center justify-between gap-3"
+                            class="rounded-2xl border border-line bg-surface-muted/35 p-3.5 flex flex-col justify-between gap-3"
                         >
-                            <div class="min-w-0">
+                            <div class="flex items-start justify-between gap-2">
                                 <span
-                                    class="text-xs sm:text-sm font-bold text-ink block truncate"
-                                    x-text="getTeamCount({{ $cat->id }}) > 1 ? @js($cat->display_name) + ' · Tim ' + String.fromCharCode(65 + slotIdx) : @js($cat->display_name)"
+                                    class="text-xs sm:text-sm font-bold text-ink leading-snug"
+                                    x-text="@js($cat->display_name)"
                                 ></span>
+                                <span
+                                    x-show="getTeamCount({{ $cat->id }}) > 1"
+                                    x-cloak
+                                    class="inline-flex items-center rounded-md bg-accent-soft border border-accent-border px-2 py-0.5 text-[11px] font-extrabold text-accent shrink-0"
+                                    x-text="'Tim ' + String.fromCharCode(65 + slotIdx)"
+                                ></span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
                                 <button
                                     type="button"
                                     @click="openPlayerModal('{{ $cat->level->value }}', @js($cat->level->label()), getTeamCount({{ $cat->id }}) > 1 ? @js($cat->display_name) + ' · Tim ' + String.fromCharCode(65 + slotIdx) : @js($cat->display_name), {{ (int) $cat->min_players }}, {{ (int) $cat->max_players }}, {{ $cat->id }}, slotIdx)"
-                                    class="text-[11px] font-semibold text-accent hover:underline mt-0.5"
+                                    class="text-[11px] font-semibold text-accent hover:underline text-left"
                                 >
                                     Buka modal atur jumlah
                                 </button>
-                            </div>
-                            <div class="inline-flex items-center rounded-xl border border-line-strong bg-surface p-1 gap-1 shrink-0">
-                                <button
-                                    type="button"
-                                    @click="stepSlot({{ $cat->id }}, slotIdx, -1, 99)"
-                                    :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) <= 0"
-                                    aria-label="Kurangi perkiraan pemain"
-                                    class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
-                                >&minus;</button>
-                                <input
-                                    type="text"
-                                    inputmode="numeric"
-                                    pattern="[0-9]*"
-                                    :value="getSlotPlayers({{ $cat->id }}, slotIdx) ?? ''"
-                                    @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers({{ $cat->id }}, slotIdx, v); $event.target.value = v ?? ''"
-                                    placeholder="0"
-                                    aria-label="Perkiraan jumlah pemain"
-                                    class="w-11 h-10 rounded-lg border border-line bg-surface text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
-                                />
-                                <button
-                                    type="button"
-                                    @click="stepSlot({{ $cat->id }}, slotIdx, 1, 99)"
-                                    :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) >= 99"
-                                    aria-label="Tambah perkiraan pemain"
-                                    class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
-                                >+</button>
+                                <div class="inline-flex items-center rounded-xl border border-line-strong bg-surface p-1 gap-1 shrink-0">
+                                    <button
+                                        type="button"
+                                        @click="stepSlot({{ $cat->id }}, slotIdx, -1, 99)"
+                                        :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) <= 0"
+                                        aria-label="Kurangi perkiraan pemain"
+                                        class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
+                                    >&minus;</button>
+                                    <input
+                                        type="text"
+                                        inputmode="numeric"
+                                        pattern="[0-9]*"
+                                        :value="getSlotPlayers({{ $cat->id }}, slotIdx) ?? ''"
+                                        @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers({{ $cat->id }}, slotIdx, v); $event.target.value = v ?? ''"
+                                        placeholder="0"
+                                        aria-label="Perkiraan jumlah pemain"
+                                        class="w-11 h-10 rounded-lg border border-line bg-surface text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="stepSlot({{ $cat->id }}, slotIdx, 1, 99)"
+                                        :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) >= 99"
+                                        aria-label="Tambah perkiraan pemain"
+                                        class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
+                                    >+</button>
+                                </div>
                             </div>
                         </div>
                     </template>

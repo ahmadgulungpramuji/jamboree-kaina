@@ -23,6 +23,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property InvoiceStatus $status
  * @property int $subtotal
  * @property int $discount_total
+ * @property int $deposit_total
  * @property int $final_amount
  * @property int $paid_amount
  * @property Carbon $issued_at
@@ -46,6 +47,7 @@ class Invoice extends Model
         'status',
         'subtotal',
         'discount_total',
+        'deposit_total',
         'final_amount',
         'paid_amount',
         'issued_at',
@@ -62,6 +64,7 @@ class Invoice extends Model
             'status' => InvoiceStatus::class,
             'subtotal' => 'integer',
             'discount_total' => 'integer',
+            'deposit_total' => 'integer',
             'final_amount' => 'integer',
             'paid_amount' => 'integer',
             'issued_at' => 'datetime',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources;
 
 use App\Actions\GenerateGroupSchedule;
+use App\Enums\CompetitionDivision;
 use App\Filament\Resources\TournamentGroupResource\Pages;
 use App\Models\TournamentGroup;
 use App\Services\StandingCalculator;
@@ -51,6 +52,12 @@ class TournamentGroupResource extends Resource
                     ->badge()
                     ->color('primary')
                     ->sortable(),
+                TextColumn::make('division')
+                    ->label('Divisi')
+                    ->badge()
+                    ->formatStateUsing(fn (?CompetitionDivision $state): string => $state?->label() ?? 'Divisi Undangan')
+                    ->color(fn (?CompetitionDivision $state): string => $state?->color() ?? 'success')
+                    ->sortable(),
                 TextColumn::make('name')
                     ->label('Nama Grup')
                     ->weight('bold')
@@ -68,6 +75,12 @@ class TournamentGroupResource extends Resource
                 SelectFilter::make('category_id')
                     ->relationship('category', 'id')
                     ->label('Filter Kategori'),
+                SelectFilter::make('division')
+                    ->options([
+                        CompetitionDivision::INVITED->value => CompetitionDivision::INVITED->label(),
+                        CompetitionDivision::OPEN->value => CompetitionDivision::OPEN->label(),
+                    ])
+                    ->label('Filter Divisi'),
             ])
             ->actions([
                 Action::make('viewStandings')
@@ -107,10 +120,10 @@ class TournamentGroupResource extends Resource
                     ->modalHeading('Jadwalkan Pertandingan Grup')
                     ->modalDescription('Sistem akan membuat jadwal round-robin antar seluruh tim di dalam grup ini.')
                     ->action(function (TournamentGroup $record, GenerateGroupSchedule $scheduler) {
-                        $matches = $scheduler->execute($record->category);
+                        $matches = $scheduler->execute($record->category, null, $record->division);
                         Notification::make()
                             ->title('Jadwal Pertandingan Dibuat')
-                            ->body("Berhasil menjadwalkan {$matches->count()} pertandingan untuk kategori {$record->category->display_name}.")
+                            ->body("Berhasil menjadwalkan {$matches->count()} pertandingan untuk kategori {$record->category->display_name} ({$record->division->label()}).")
                             ->success()
                             ->send();
                     }),
