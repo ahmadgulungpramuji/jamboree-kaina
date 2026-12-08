@@ -88,7 +88,8 @@ class DrawGroups
                 }
 
                 $hasCityConflict = collect($bucket)->contains(fn (Team $t) => $t->registration->school->city === $schoolCity && ! empty($schoolCity));
-                $score = (count($bucket) * 10) + ($hasCityConflict ? 5 : 0);
+                $hasSchoolConflict = collect($bucket)->contains(fn (Team $t) => $t->registration_id === $team->registration_id);
+                $score = (count($bucket) * 10) + ($hasSchoolConflict ? 50 : 0) + ($hasCityConflict ? 5 : 0);
 
                 if ($score < $minScore) {
                     $minScore = $score;
@@ -111,15 +112,17 @@ class DrawGroups
             $groupBuckets[$bestGroupIdx][] = $team;
         }
 
-        // 3. Distribute Remaining Teams into groups with least members
+        // 3. Distribute Remaining Teams into groups with least members, avoiding same-school clash
         foreach ($otherTeams as $team) {
             $bestGroupIdx = 0;
-            $minCount = PHP_INT_MAX;
+            $minScore = PHP_INT_MAX;
 
             for ($g = 0; $g < $groupCount; $g++) {
-                $count = count($groupBuckets[$g]);
-                if ($count < $minCount) {
-                    $minCount = $count;
+                $bucket = $groupBuckets[$g];
+                $hasSchoolConflict = collect($bucket)->contains(fn (Team $t) => $t->registration_id === $team->registration_id);
+                $score = (count($bucket) * 10) + ($hasSchoolConflict ? 50 : 0);
+                if ($score < $minScore) {
+                    $minScore = $score;
                     $bestGroupIdx = $g;
                 }
             }

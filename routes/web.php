@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exports\RegistrationsExport;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Portal\ApiLookupController;
 use App\Http\Controllers\Public\DocumentDownloadController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\InvitationController;
@@ -33,6 +34,14 @@ Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf']
 Route::get('/portal', Dashboard::class)
     ->middleware([EnsureRegistrant::class, 'throttle:60,1'])
     ->name('portal.dashboard');
+
+Route::middleware([EnsureRegistrant::class, 'throttle:120,1'])->prefix('portal/lookup')->name('portal.lookup.')->group(function () {
+    Route::get('/sekolah', [ApiLookupController::class, 'schools'])->name('schools');
+    Route::get('/wilayah/provinsi', [ApiLookupController::class, 'provinces'])->name('provinces');
+    Route::get('/wilayah/kabupaten', [ApiLookupController::class, 'regencies'])->name('regencies');
+    Route::get('/wilayah/kecamatan', [ApiLookupController::class, 'districts'])->name('districts');
+    Route::get('/wilayah/kelurahan', [ApiLookupController::class, 'villages'])->name('villages');
+});
 
 Route::middleware(['auth:admin,web', 'throttle:60,1'])->group(function () {
     Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');

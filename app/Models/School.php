@@ -17,11 +17,19 @@ use Spatie\Activitylog\Traits\LogsActivity;
 /**
  * @property int $id
  * @property string $name
+ * @property ?string $npsn
  * @property ?string $address
  * @property ?array<int, string> $level_flags
  * @property string $city
  * @property ?string $regency
+ * @property ?string $regency_code
+ * @property ?string $district_code
+ * @property ?string $district
+ * @property ?string $village_code
+ * @property ?string $village
+ * @property ?string $postal_code
  * @property string $province
+ * @property ?string $province_code
  * @property string $region_group
  * @property ?string $achievement_notes
  * @property ?string $contact_name
@@ -39,11 +47,19 @@ class School extends Model
      */
     protected $fillable = [
         'name',
+        'npsn',
         'address',
         'level_flags',
         'city',
         'regency',
+        'regency_code',
+        'district_code',
+        'district',
+        'village_code',
+        'village',
+        'postal_code',
         'province',
+        'province_code',
         'region_group',
         'achievement_notes',
         'contact_name',

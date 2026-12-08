@@ -22,6 +22,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string $name
  * @property int $min_teams
  * @property DiscountAppliesTo $applies_to
+ * @property bool $allow_same_category
  * @property DiscountType $type
  * @property int $value
  * @property int $priority
@@ -43,6 +44,7 @@ class DiscountRule extends Model
         'name',
         'min_teams',
         'applies_to',
+        'allow_same_category',
         'type',
         'value',
         'priority',
@@ -60,6 +62,7 @@ class DiscountRule extends Model
         return [
             'min_teams' => 'integer',
             'applies_to' => DiscountAppliesTo::class,
+            'allow_same_category' => 'boolean',
             'type' => DiscountType::class,
             'value' => 'integer',
             'priority' => 'integer',

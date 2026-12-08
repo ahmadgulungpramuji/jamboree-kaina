@@ -36,7 +36,7 @@
                         type="button"
                         class="pressable inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl text-xs font-bold border transition {{ $isCurrentTeam ? 'bg-accent text-accent-fg border-accent shadow-xs' : 'bg-surface border-line text-ink-muted hover:text-ink' }}"
                     >
-                        <span>{{ $team->category->display_name }}</span>
+                        <span>{{ $team->display_name }}</span>
                         <span class="rounded-md px-1.5 py-0.5 text-[10px] tabular-nums {{ $isCurrentTeam ? 'bg-black/15 text-accent-fg' : 'bg-surface-muted text-ink-muted' }}">
                             {{ $team->players->count() }}/{{ $team->category->max_players }}
                         </span>
@@ -59,7 +59,7 @@
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-xl font-extrabold text-ink">{{ $selectedTeam->category->display_name }}</h2>
+                            <h2 class="text-xl font-extrabold text-ink">{{ $selectedTeam->display_name }}</h2>
                             <x-ui.badge :tone="$selectedTeam->status->color() === 'success' ? 'success' : 'warning'" :dot="true">
                                 {{ $selectedTeam->status->label() }}
                             </x-ui.badge>
@@ -86,7 +86,7 @@
                                 @click="window.dispatchEvent(new CustomEvent('open-confirm', {
                                     detail: {
                                         title: 'Kunci & Serahkan Roster Tim?',
-                                        message: 'Setelah diserahkan, daftar pemain dan ofisial {{ $selectedTeam->category->display_name }} akan dikunci untuk proses verifikasi panitia.',
+                                        message: 'Setelah diserahkan, daftar pemain dan ofisial {{ $selectedTeam->display_name }} akan dikunci untuk proses verifikasi panitia.',
                                         confirmLabel: 'Ya, Kunci & Serahkan',
                                         tone: 'accent',
                                         onConfirm: () => $wire.submitRosterAction({{ $selectedTeam->id }})
@@ -153,7 +153,7 @@
                     <div class="p-6">
                         <x-ui.empty-state
                             title="Belum Ada Pemain di Roster"
-                            description="Tambahkan minimal {{ $minPlayers }} pemain untuk tim {{ $selectedTeam->category->display_name }}."
+                            description="Tambahkan minimal {{ $minPlayers }} pemain untuk tim {{ $selectedTeam->display_name }}."
                         />
                     </div>
                 @else
@@ -376,7 +376,7 @@
                 <x-ui.sheet-modal
                     name="add-player"
                     title="Tambah Pemain ke Roster"
-                    :subtitle="'Tim ' . $selectedTeam->category->display_name"
+                    :subtitle="'Tim ' . $selectedTeam->display_name"
                 >
                     <div class="space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -445,7 +445,7 @@
                 <x-ui.sheet-modal
                     name="add-official"
                     title="Tambah Ofisial Tim"
-                    :subtitle="'Tim ' . $selectedTeam->category->display_name"
+                    :subtitle="'Tim ' . $selectedTeam->display_name"
                 >
                     <div class="space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

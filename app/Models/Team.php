@@ -21,6 +21,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $id
  * @property int $registration_id
  * @property int $category_id
+ * @property ?string $team_label
+ * @property ?int $estimated_players
  * @property TeamStatus $status
  * @property ?SeedingPot $pot
  * @property ?int $seed_rank
@@ -31,6 +33,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?string $review_reason
  * @property ?int $verified_by
  * @property ?Carbon $verified_at
+ * @property-read string $display_name
+ * @property-read string $school_display_name
  * @property Registration $registration
  * @property Category $category
  */
@@ -45,6 +49,8 @@ class Team extends Model
     protected $fillable = [
         'registration_id',
         'category_id',
+        'team_label',
+        'estimated_players',
         'tournament_group_id',
         'status',
         'pot',
@@ -63,6 +69,7 @@ class Team extends Model
     protected function casts(): array
     {
         return [
+            'estimated_players' => 'integer',
             'status' => TeamStatus::class,
             'pot' => SeedingPot::class,
             'needs_review' => 'boolean',
@@ -124,6 +131,24 @@ class Team extends Model
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        $categoryName = $this->category->display_name;
+
+        return $this->team_label
+            ? $categoryName.' · '.$this->team_label
+            : $categoryName;
+    }
+
+    public function getSchoolDisplayNameAttribute(): string
+    {
+        $schoolName = $this->registration->school->name;
+
+        return $this->team_label
+            ? $schoolName.' ('.$this->team_label.')'
+            : $schoolName;
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -34,6 +34,7 @@
             'fee' => (int) $cat->fee,
             'minPlayers' => (int) $cat->min_players,
             'maxPlayers' => (int) $cat->max_players,
+            'maxTeams' => max(1, (int) ($cat->max_teams_per_school ?: 2)),
         ],
     ])->all();
 @endphp
@@ -42,14 +43,14 @@
     wire:submit="submitLoiAction"
     x-data="{
         selected: $wire.entangle('selectedCategories'),
-        sd: $wire.entangle('estimated_players_sd'),
-        smp: $wire.entangle('estimated_players_smp'),
-        sma: $wire.entangle('estimated_players_sma'),
+        teamCounts: $wire.entangle('categoryTeamCounts'),
+        teamPlayers: $wire.entangle('teamEstimatedPlayers'),
         delegation: $wire.entangle('total_delegation'),
         categoryMeta: @js($categoryMeta),
         discountRules: @js($discountRules ?? []),
         playerModalOpen: false,
         modalCatId: null,
+        modalSlotIdx: 0,
         modalCatName: '',
         modalLevelKey: 'sd',
         modalLevelLabel: '',
@@ -65,37 +66,86 @@
             if (!Number.isFinite(n)) return null;
             return Math.min(max, Math.max(min, n));
         },
+        getTeamCount(catId) {
+            const map = this.teamCounts || {};
+            const n = parseInt(map[catId] ?? map[String(catId)] ?? 0, 10);
+            return Number.isFinite(n) && n > 0 ? n : 0;
+        },
+        setTeamCount(catId, count) {
+            const numId = Number(catId);
+            const maxTeams = this.categoryMeta[numId]?.maxTeams ?? 2;
+            const nextCount = Math.min(maxTeams, Math.max(0, parseInt(count, 10) || 0));
+            this.teamCounts = {
+                ...(this.teamCounts || {}),
+                [numId]: nextCount,
+            };
+            const list = (this.selected || []).map(Number);
+            if (nextCount > 0 && !list.includes(numId)) {
+                this.selected = [...list, numId];
+            } else if (nextCount === 0 && list.includes(numId)) {
+                this.selected = list.filter((item) => item !== numId);
+            }
+            return nextCount;
+        },
+        stepTeamCount(catId, delta) {
+            const numId = Number(catId);
+            const prev = this.getTeamCount(numId);
+            const next = this.setTeamCount(numId, prev + delta);
+            if (delta > 0 && next > prev) {
+                const meta = this.categoryMeta[numId];
+                if (meta) {
+                    const slotLabel = next > 1 ? meta.name + ' · Tim ' + String.fromCharCode(65 + next - 1) : meta.name;
+                    this.openPlayerModal(meta.level, meta.levelLabel, slotLabel, meta.minPlayers, meta.maxPlayers, numId, next - 1);
+                }
+            }
+        },
+        getSlotPlayers(catId, slotIdx = 0) {
+            if (catId === null || catId === undefined) return null;
+            const catMap = (this.teamPlayers || {})[catId] ?? (this.teamPlayers || {})[String(catId)] ?? {};
+            const val = catMap[slotIdx] ?? catMap[String(slotIdx)] ?? null;
+            return val === '' ? null : val;
+        },
+        setSlotPlayers(catId, slotIdx, val) {
+            if (catId === null || catId === undefined) return;
+            const numId = Number(catId);
+            const prevCatMap = (this.teamPlayers || {})[numId] ?? (this.teamPlayers || {})[String(numId)] ?? {};
+            this.teamPlayers = {
+                ...(this.teamPlayers || {}),
+                [numId]: {
+                    ...prevCatMap,
+                    [Number(slotIdx)]: val,
+                },
+            };
+        },
+        stepSlot(catId, slotIdx, delta, max = 99) {
+            const next = Math.min(max, Math.max(0, this.toInt(this.getSlotPlayers(catId, slotIdx)) + delta));
+            this.setSlotPlayers(catId, slotIdx, next === 0 ? null : next);
+        },
         step(field, delta, max = 99) {
             const next = Math.min(max, Math.max(0, this.toInt(this[field]) + delta));
             this[field] = next === 0 ? null : next;
         },
         isSelected(id) {
-            return (this.selected || []).map(Number).includes(Number(id));
+            return this.getTeamCount(id) > 0;
         },
         groupCount(ids) {
-            return ids.filter((id) => this.isSelected(id)).length;
-        },
-        isLevelActive(levelKey) {
-            return (this.selected || []).some((id) => this.categoryMeta[Number(id)]?.level === levelKey);
-        },
-        get activeLevelCount() {
-            return ['sd', 'smp', 'sma'].filter((k) => this.isLevelActive(k)).length;
+            return ids.reduce((sum, id) => sum + this.getTeamCount(id), 0);
         },
         toggleCategory(id) {
             const numId = Number(id);
-            const list = (this.selected || []).map(Number);
-            if (list.includes(numId)) {
-                this.selected = list.filter((item) => item !== numId);
+            if (this.getTeamCount(numId) > 0) {
+                this.setTeamCount(numId, 0);
                 return;
             }
-            this.selected = [...list, numId];
+            this.setTeamCount(numId, 1);
             const meta = this.categoryMeta[numId];
             if (meta) {
-                this.openPlayerModal(meta.level, meta.levelLabel, meta.name, meta.minPlayers, meta.maxPlayers, numId);
+                this.openPlayerModal(meta.level, meta.levelLabel, meta.name, meta.minPlayers, meta.maxPlayers, numId, 0);
             }
         },
-        openPlayerModal(levelKey, levelLabel, catName = '', minPlayers = 5, maxPlayers = 12, catId = null) {
+        openPlayerModal(levelKey, levelLabel, catName = '', minPlayers = 5, maxPlayers = 12, catId = null, slotIdx = 0) {
             this.modalCatId = catId;
+            this.modalSlotIdx = slotIdx;
             this.modalCatName = catName || levelLabel;
             this.modalLevelKey = levelKey;
             this.modalLevelLabel = levelLabel;
@@ -106,7 +156,10 @@
         cancelModalSelection() {
             if (this.modalCatId !== null) {
                 const targetId = Number(this.modalCatId);
-                this.selected = (this.selected || []).map(Number).filter((item) => item !== targetId);
+                const current = this.getTeamCount(targetId);
+                if (this.modalSlotIdx === current - 1) {
+                    this.setTeamCount(targetId, Math.max(0, current - 1));
+                }
             }
             this.playerModalOpen = false;
         },
@@ -116,19 +169,29 @@
                 .sort((a, b) => a - b);
         },
         get totalTeams() {
-            return (this.selected || []).length;
+            return Object.keys(this.categoryMeta).reduce((sum, id) => sum + this.getTeamCount(id), 0);
         },
         get totalAthletes() {
             let sum = 0;
-            if (this.isLevelActive('sd')) sum += this.toInt(this.sd);
-            if (this.isLevelActive('smp')) sum += this.toInt(this.smp);
-            if (this.isLevelActive('sma')) sum += this.toInt(this.sma);
+            for (const id of Object.keys(this.categoryMeta)) {
+                const cnt = this.getTeamCount(id);
+                for (let i = 0; i < cnt; i++) {
+                    sum += this.toInt(this.getSlotPlayers(id, i));
+                }
+            }
             return sum;
         },
         get livePricing() {
-            const fees = (this.selected || [])
-                .map((id) => this.categoryMeta[Number(id)]?.fee ?? 0)
-                .filter((fee) => fee > 0);
+            const fees = [];
+            for (const id of Object.keys(this.categoryMeta)) {
+                const cnt = this.getTeamCount(id);
+                const fee = this.categoryMeta[Number(id)]?.fee ?? 0;
+                if (fee > 0) {
+                    for (let i = 0; i < cnt; i++) {
+                        fees.push(fee);
+                    }
+                }
+            }
             const subtotal = fees.reduce((acc, fee) => acc + fee, 0);
             const totalTeams = fees.length;
             let discountTotal = 0;
@@ -201,30 +264,355 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="md:col-span-2">
+        <div
+            class="grid grid-cols-1 md:grid-cols-2 gap-4"
+            x-data="{
+                apiConfigured: @js($regionApiAvailable),
+                searchQuery: '',
+                jenisFilter: '',
+                searchResults: [],
+                searching: false,
+                selectingNpsn: null,
+                hasSearched: false,
+                searchTimer: null,
+                provinces: @js($provinceOptions),
+                regencies: @js($regencyOptions),
+                districts: @js($districtOptions),
+                villages: @js($villageOptions),
+                loadingRegion: false,
+                provCode: $wire.entangle('school_province_code'),
+                regCode: $wire.entangle('school_regency_code'),
+                distCode: $wire.entangle('school_district_code'),
+                vilCode: $wire.entangle('school_village_code'),
+                provName: $wire.entangle('school_province'),
+                cityName: $wire.entangle('school_city'),
+                distName: $wire.entangle('school_district'),
+                vilName: $wire.entangle('school_village'),
+                postalCode: $wire.entangle('school_postal_code'),
+                async init() {
+                    if (!this.apiConfigured) return;
+                    if (this.provinces.length === 0) {
+                        await this.loadProvinces();
+                    }
+                    if (!this.provCode && this.provName) {
+                        const m = this.provinces.find(p => p.name.toLowerCase() === String(this.provName).trim().toLowerCase());
+                        if (m) this.provCode = m.id;
+                    }
+                    if (this.provCode && this.regencies.length === 0) {
+                        await this.loadRegencies(this.provCode, false);
+                    }
+                    if (this.regCode && this.districts.length === 0) {
+                        await this.loadDistricts(this.regCode, false);
+                    }
+                    if (this.distCode && this.villages.length === 0) {
+                        await this.loadVillages(this.distCode, false);
+                    }
+                },
+                queueSearch() {
+                    clearTimeout(this.searchTimer);
+                    const q = this.searchQuery.trim();
+                    if (q.length < 3) {
+                        this.searchResults = [];
+                        this.hasSearched = false;
+                        this.searching = false;
+                        return;
+                    }
+                    this.searching = true;
+                    this.searchTimer = setTimeout(() => this.runSearch(), 450);
+                },
+                setJenis(val) {
+                    this.jenisFilter = val;
+                    if (this.searchQuery.trim().length >= 3) {
+                        this.searching = true;
+                        this.runSearch();
+                    }
+                },
+                async runSearch() {
+                    const q = this.searchQuery.trim();
+                    if (q.length < 3) {
+                        this.searchResults = [];
+                        this.searching = false;
+                        return;
+                    }
+                    try {
+                        const params = new URLSearchParams({ q, jenis: this.jenisFilter });
+                        const res = await fetch(`{{ route('portal.lookup.schools') }}?${params.toString()}`, {
+                            headers: { 'Accept': 'application/json' }
+                        });
+                        const json = await res.json();
+                        this.searchResults = Array.isArray(json.data) ? json.data : [];
+                        this.hasSearched = true;
+                    } catch (e) {
+                        this.searchResults = [];
+                    } finally {
+                        this.searching = false;
+                    }
+                },
+                async pickSchool(item) {
+                    this.selectingNpsn = item.npsn;
+                    try {
+                        await $wire.applySchoolDetail(item);
+                        if (item.province_id) await this.loadRegencies(item.province_id, false);
+                        if (item.regency_id) await this.loadDistricts(item.regency_id, false);
+                        const activeDist = item.district_id || this.distCode;
+                        if (activeDist) await this.loadVillages(activeDist, false);
+                        this.searchQuery = '';
+                        this.searchResults = [];
+                        this.hasSearched = false;
+                    } finally {
+                        this.selectingNpsn = null;
+                    }
+                },
+                async loadProvinces() {
+                    const res = await fetch(`{{ route('portal.lookup.provinces') }}`, { headers: { 'Accept': 'application/json' } });
+                    const json = await res.json();
+                    this.provinces = Array.isArray(json.data) ? json.data : [];
+                },
+                async onProvinceChange() {
+                    const m = this.provinces.find(p => p.id === this.provCode);
+                    this.provName = m ? m.name : '';
+                    this.regCode = null; this.cityName = ''; this.regencies = [];
+                    this.distCode = null; this.distName = ''; this.districts = [];
+                    this.vilCode = null; this.vilName = ''; this.villages = [];
+                    this.postalCode = null;
+                    if (this.provCode) await this.loadRegencies(this.provCode, true);
+                },
+                async loadRegencies(provId, showLoad = true) {
+                    if (showLoad) this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ route('portal.lookup.regencies') }}?province_id=${encodeURIComponent(provId)}`, { headers: { 'Accept': 'application/json' } });
+                        const json = await res.json();
+                        this.regencies = Array.isArray(json.data) ? json.data : [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                async onRegencyChange() {
+                    const m = this.regencies.find(r => r.id === this.regCode);
+                    this.cityName = m ? m.name : '';
+                    this.distCode = null; this.distName = ''; this.districts = [];
+                    this.vilCode = null; this.vilName = ''; this.villages = [];
+                    this.postalCode = null;
+                    if (this.regCode) await this.loadDistricts(this.regCode, true);
+                },
+                async loadDistricts(regId, showLoad = true) {
+                    if (showLoad) this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ route('portal.lookup.districts') }}?regency_id=${encodeURIComponent(regId)}`, { headers: { 'Accept': 'application/json' } });
+                        const json = await res.json();
+                        this.districts = Array.isArray(json.data) ? json.data : [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                async onDistrictChange() {
+                    const m = this.districts.find(d => d.id === this.distCode);
+                    this.distName = m ? m.name : '';
+                    this.vilCode = null; this.vilName = ''; this.villages = [];
+                    this.postalCode = null;
+                    if (this.distCode) await this.loadVillages(this.distCode, true);
+                },
+                async loadVillages(distId, showLoad = true) {
+                    if (showLoad) this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ route('portal.lookup.villages') }}?district_id=${encodeURIComponent(distId)}`, { headers: { 'Accept': 'application/json' } });
+                        const json = await res.json();
+                        this.villages = Array.isArray(json.data) ? json.data : [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                onVillageChange() {
+                    const m = this.villages.find(v => v.id === this.vilCode);
+                    this.vilName = m ? m.name : '';
+                    if (m && m.postal_code) this.postalCode = m.postal_code;
+                }
+            }"
+        >
+            <template x-if="apiConfigured">
+                <div class="md:col-span-2 rounded-xl border border-line bg-surface-subtle/60 p-3.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label for="loi_school_search" class="block text-xs font-semibold text-ink">
+                            Cari Sekolah Kemendikbud (Opsional &mdash; Isi Otomatis)
+                        </label>
+                        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter jenjang sekolah">
+                            <template x-for="opt in [{v:'',l:'Semua'},{v:'SD',l:'SD'},{v:'SMP',l:'SMP'},{v:'SMA',l:'SMA'}]" :key="opt.v">
+                                <button
+                                    type="button"
+                                    @click="setJenis(opt.v)"
+                                    :class="jenisFilter === opt.v
+                                        ? 'bg-accent text-white border-accent'
+                                        : 'bg-surface text-ink-muted border-line hover:text-ink'"
+                                    class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors"
+                                    x-text="opt.l"
+                                ></button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="relative">
+                        <input
+                            id="loi_school_search"
+                            type="text"
+                            x-model="searchQuery"
+                            @input="queueSearch()"
+                            class="input-field pr-20"
+                            placeholder="Ketik minimal 3 huruf nama sekolah atau 8 digit NPSN (mis. SMAN 1 Indramayu)..."
+                        >
+                        <div class="absolute inset-y-0 right-3 flex items-center gap-2">
+                            <span x-show="searching" class="text-[11px] font-medium text-accent">Mencari...</span>
+                            <button
+                                type="button"
+                                x-show="searchQuery.length > 0 && !searching"
+                                @click="searchQuery = ''; searchResults = []; hasSearched = false;"
+                                class="text-[11px] font-medium text-ink-muted hover:text-ink"
+                            >
+                                Bersihkan
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-[11px] text-ink-muted">
+                        Ketik minimal 3 huruf nama sekolah (contoh: <span class="font-medium text-ink">SMAN 1 Indramayu</span> atau <span class="font-medium text-ink">BPK Penabur</span>) atau 8 digit NPSN. Untuk instansi gabungan (SD/SMP/SMA), Anda dapat mengedit nama dan mengosongkan NPSN setelahnya.
+                    </p>
+
+                    <div x-show="searchResults.length > 0" class="mt-2 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface divide-y divide-line">
+                        <template x-for="item in searchResults" :key="item.npsn">
+                            <button
+                                type="button"
+                                @click="pickSchool(item)"
+                                :disabled="selectingNpsn === item.npsn"
+                                class="w-full text-left px-3 py-2.5 hover:bg-surface-subtle transition-colors flex items-center justify-between gap-3 disabled:opacity-60"
+                            >
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold text-ink truncate">
+                                        <span x-text="item.name"></span>
+                                        <span x-show="item.regency_name" class="font-normal text-ink-muted" x-text="' — ' + item.regency_name"></span>
+                                    </p>
+                                    <p class="text-[11px] text-ink-muted">
+                                        NPSN: <span x-text="item.npsn"></span>
+                                        <span x-show="item.jenis"> &middot; <span x-text="item.jenis"></span></span>
+                                        <span x-show="item.status"> &middot; <span x-text="item.status"></span></span>
+                                        <span x-show="item.province_name"> &middot; <span x-text="item.province_name"></span></span>
+                                    </p>
+                                </div>
+                                <span class="shrink-0 text-[11px] font-semibold text-accent" x-text="selectingNpsn === item.npsn ? 'Memuat...' : 'Pilih'"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <p x-show="hasSearched && !searching && searchResults.length === 0 && searchQuery.trim().length >= 3" class="text-[11px] text-ink-muted pt-1">
+                        Tidak ditemukan hasil untuk "<span x-text="searchQuery"></span>". Anda tetap dapat mengisi data sekolah secara manual di bawah.
+                    </p>
+                </div>
+            </template>
+
+            <div>
                 <label for="loi_school_name" class="block text-xs font-semibold text-ink mb-1.5">Nama Sekolah / Yayasan <span class="text-rose-500">*</span></label>
                 <input id="loi_school_name" type="text" wire:model="school_name" class="input-field" placeholder="Contoh: SMA Negeri 1 Indramayu">
                 @error('school_name') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
             </div>
 
+            <div>
+                <label for="loi_school_npsn" class="block text-xs font-semibold text-ink mb-1.5">NPSN (Opsional)</label>
+                <input id="loi_school_npsn" type="text" wire:model="school_npsn" class="input-field" placeholder="Kosongkan jika gabungan SD/SMP/SMA">
+                <span class="text-[11px] text-ink-muted mt-1 block">Kosongkan bila satu yayasan mendaftarkan lebih dari satu jenjang.</span>
+                @error('school_npsn') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+            </div>
+
             <div class="md:col-span-2">
                 <label for="loi_school_address" class="block text-xs font-semibold text-ink mb-1.5">Alamat Lengkap Sekolah <span class="text-rose-500">*</span></label>
-                <textarea id="loi_school_address" wire:model="school_address" rows="2" class="input-field" placeholder="Jalan, nomor, kecamatan, kode pos"></textarea>
+                <textarea id="loi_school_address" wire:model="school_address" rows="2" class="input-field" placeholder="Nama jalan, nomor bangunan, RT/RW"></textarea>
                 @error('school_address') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
             </div>
 
-            <div>
-                <label for="loi_school_city" class="block text-xs font-semibold text-ink mb-1.5">Kota / Kabupaten <span class="text-rose-500">*</span></label>
-                <input id="loi_school_city" type="text" wire:model="school_city" class="input-field" placeholder="Contoh: Kab. Indramayu">
-                @error('school_city') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
-            </div>
+            <template x-if="apiConfigured && provinces.length > 0">
+                <div class="contents">
+                    <div>
+                        <label for="loi_school_province_code" class="block text-xs font-semibold text-ink mb-1.5">Provinsi <span class="text-rose-500">*</span></label>
+                        <select id="loi_school_province_code" x-model="provCode" @change="onProvinceChange()" class="input-field">
+                            <option value="">Pilih Provinsi</option>
+                            <template x-for="prov in provinces" :key="prov.id">
+                                <option :value="prov.id" x-text="prov.name"></option>
+                            </template>
+                        </select>
+                        @error('school_province') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
 
-            <div>
-                <label for="loi_school_province" class="block text-xs font-semibold text-ink mb-1.5">Provinsi <span class="text-rose-500">*</span></label>
-                <input id="loi_school_province" type="text" wire:model="school_province" class="input-field" placeholder="Contoh: Jawa Barat">
-                @error('school_province') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
-            </div>
+                    <div>
+                        <label for="loi_school_regency_code" class="block text-xs font-semibold text-ink mb-1.5">Kota / Kabupaten <span class="text-rose-500">*</span></label>
+                        <select id="loi_school_regency_code" x-model="regCode" @change="onRegencyChange()" class="input-field" :disabled="regencies.length === 0">
+                            <option value="">Pilih Kota / Kabupaten</option>
+                            <template x-for="reg in regencies" :key="reg.id">
+                                <option :value="reg.id" x-text="reg.name"></option>
+                            </template>
+                        </select>
+                        @error('school_city') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_district_code" class="block text-xs font-semibold text-ink mb-1.5">Kecamatan</label>
+                        <select id="loi_school_district_code" x-model="distCode" @change="onDistrictChange()" class="input-field" :disabled="districts.length === 0">
+                            <option value="">Pilih Kecamatan</option>
+                            <template x-for="dist in districts" :key="dist.id">
+                                <option :value="dist.id" x-text="dist.name"></option>
+                            </template>
+                        </select>
+                        @error('school_district') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_village_code" class="block text-xs font-semibold text-ink mb-1.5">Kelurahan / Desa</label>
+                        <select id="loi_school_village_code" x-model="vilCode" @change="onVillageChange()" class="input-field" :disabled="villages.length === 0">
+                            <option value="">Pilih Kelurahan / Desa</option>
+                            <template x-for="vil in villages" :key="vil.id">
+                                <option :value="vil.id" x-text="vil.name"></option>
+                            </template>
+                        </select>
+                        @error('school_village') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_postal_code" class="block text-xs font-semibold text-ink mb-1.5">Kode Pos</label>
+                        <input id="loi_school_postal_code" type="text" x-model="postalCode" class="input-field" placeholder="Contoh: 45212">
+                        @error('school_postal_code') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+            </template>
+
+            <template x-if="!apiConfigured || provinces.length === 0">
+                <div class="contents">
+                    <div>
+                        <label for="loi_school_city" class="block text-xs font-semibold text-ink mb-1.5">Kota / Kabupaten <span class="text-rose-500">*</span></label>
+                        <input id="loi_school_city" type="text" wire:model="school_city" class="input-field" placeholder="Contoh: Kab. Indramayu">
+                        @error('school_city') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_province" class="block text-xs font-semibold text-ink mb-1.5">Provinsi <span class="text-rose-500">*</span></label>
+                        <input id="loi_school_province" type="text" wire:model="school_province" class="input-field" placeholder="Contoh: Jawa Barat">
+                        @error('school_province') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_district" class="block text-xs font-semibold text-ink mb-1.5">Kecamatan</label>
+                        <input id="loi_school_district" type="text" wire:model="school_district" class="input-field" placeholder="Contoh: Indramayu">
+                        @error('school_district') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_village" class="block text-xs font-semibold text-ink mb-1.5">Kelurahan / Desa</label>
+                        <input id="loi_school_village" type="text" wire:model="school_village" class="input-field" placeholder="Contoh: Karanganyar">
+                        @error('school_village') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label for="loi_school_postal_code_fallback" class="block text-xs font-semibold text-ink mb-1.5">Kode Pos</label>
+                        <input id="loi_school_postal_code_fallback" type="text" wire:model="school_postal_code" class="input-field" placeholder="Contoh: 45213">
+                        @error('school_postal_code') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+            </template>
 
             <div>
                 <label for="loi_principal_name" class="block text-xs font-semibold text-ink mb-1.5">Nama Kepala Sekolah <span class="text-rose-500">*</span></label>
@@ -288,15 +676,19 @@
                             <span
                                 class="text-xs font-semibold tabular-nums"
                                 :class="groupCount(@js($groupIds)) > 0 ? 'text-accent' : 'text-ink-subtle'"
-                                x-text="groupCount(@js($groupIds)) > 0 ? groupCount(@js($groupIds)) + ' kategori dipilih' : 'Belum ada yang dipilih'"
+                                x-text="groupCount(@js($groupIds)) > 0 ? groupCount(@js($groupIds)) + ' tim dipilih' : 'Belum ada yang dipilih'"
                             ></span>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
                             @foreach ($group['items'] as $cat)
-                                <button
-                                    type="button"
+                                @php $maxTeams = max(1, (int) ($cat->max_teams_per_school ?: 2)); @endphp
+                                <div
+                                    role="button"
+                                    tabindex="0"
                                     @click="toggleCategory({{ $cat->id }})"
+                                    @keydown.enter.prevent="toggleCategory({{ $cat->id }})"
+                                    @keydown.space.prevent="toggleCategory({{ $cat->id }})"
                                     :aria-pressed="isSelected({{ $cat->id }})"
                                     :class="isSelected({{ $cat->id }}) ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line bg-surface hover:border-line-strong'"
                                     class="pressable relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl border cursor-pointer select-none text-left transition min-h-[44px]"
@@ -321,17 +713,38 @@
                                         <h3 class="text-base font-extrabold text-ink mt-3">{{ $cat->display_name }}</h3>
                                     </div>
 
-                                    <div class="w-full mt-4 pt-3.5 border-t border-line space-y-1.5 text-xs">
+                                    <div class="w-full mt-4 pt-3.5 border-t border-line space-y-2 text-xs">
                                         <div class="flex items-center justify-between">
                                             <span class="text-ink-muted">Biaya pendaftaran</span>
-                                            <span class="font-extrabold text-ink tabular-nums">Rp {{ number_format($cat->fee, 0, ',', '.') }}</span>
+                                            <span class="font-extrabold text-ink tabular-nums">Rp {{ number_format($cat->fee, 0, ',', '.') }}/tim</span>
                                         </div>
                                         <div class="flex items-center justify-between text-ink-muted">
                                             <span>Kuota &amp; pemain</span>
                                             <span class="tabular-nums">{{ $cat->quota }} tim &middot; {{ $cat->min_players }}–{{ $cat->max_players }} org</span>
                                         </div>
+                                        @if ($maxTeams > 1)
+                                            <div x-show="isSelected({{ $cat->id }})" x-cloak @click.stop class="pt-2 border-t border-line flex items-center justify-between gap-2">
+                                                <span class="font-semibold text-ink">Jumlah tim</span>
+                                                <div class="inline-flex items-center rounded-lg border border-line-strong bg-surface p-0.5 gap-1">
+                                                    <button
+                                                        type="button"
+                                                        @click="stepTeamCount({{ $cat->id }}, -1)"
+                                                        aria-label="Kurangi jumlah tim {{ $cat->display_name }}"
+                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-surface-muted/60 text-ink font-bold text-sm hover:bg-surface-muted"
+                                                    >&minus;</button>
+                                                    <span class="px-1.5 text-xs font-extrabold text-accent tabular-nums" x-text="getTeamCount({{ $cat->id }}) + ' Tim'"></span>
+                                                    <button
+                                                        type="button"
+                                                        @click="stepTeamCount({{ $cat->id }}, 1)"
+                                                        :disabled="getTeamCount({{ $cat->id }}) >= {{ $maxTeams }}"
+                                                        aria-label="Tambah jumlah tim {{ $cat->display_name }}"
+                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-surface-muted/60 text-ink font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
+                                                    >+</button>
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
-                                </button>
+                                </div>
                             @endforeach
                         </div>
                     </div>
@@ -339,63 +752,65 @@
             @endforeach
         </div>
 
-        {{-- Perkiraan Jumlah Pemain per Jenjang (Aktif sesuai kategori yang dipilih) --}}
+        {{-- Perkiraan Jumlah Pemain per Kategori (Aktif sesuai kategori yang dipilih) --}}
         <div class="pt-4 border-t border-line space-y-3">
             <div>
-                <h3 class="text-sm font-bold text-ink">Perkiraan Jumlah Atlet per Jenjang</h3>
-                <p class="text-xs text-ink-muted mt-0.5" x-show="activeLevelCount > 0" x-cloak>
-                    Hanya jenjang dari kategori yang dipilih yang ditampilkan. Ketuk tombol ubah atau atur langsung di bawah.
+                <h3 class="text-sm font-bold text-ink">Perkiraan Jumlah Atlet per Kategori Tim</h3>
+                <p class="text-xs text-ink-muted mt-0.5" x-show="totalTeams > 0" x-cloak>
+                    Setiap kategori tim memiliki perkiraan jumlah atlet masing-masing. Ketuk tombol ubah atau atur langsung di bawah.
                 </p>
-                <p class="text-xs text-ink-muted mt-0.5" x-show="activeLevelCount === 0">
+                <p class="text-xs text-ink-muted mt-0.5" x-show="totalTeams === 0">
                     Pilih minimal satu kategori di atas untuk mengisi perkiraan jumlah atlet.
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3" x-show="activeLevelCount > 0" x-cloak>
-                @foreach ($levels as $lvl)
-                    @php $alpineKey = $lvl['key']; @endphp
-                    <div
-                        x-show="isLevelActive('{{ $alpineKey }}')"
-                        x-transition.opacity.duration.150ms
-                        class="rounded-2xl border border-line bg-surface-muted/35 p-3.5 flex items-center justify-between gap-3"
-                    >
-                        <div class="min-w-0">
-                            <span class="text-xs sm:text-sm font-bold text-ink block truncate">{{ $lvl['label'] }}</span>
-                            <button
-                                type="button"
-                                @click="openPlayerModal('{{ $alpineKey }}', @js($lvl['label']))"
-                                class="text-[11px] font-semibold text-accent hover:underline mt-0.5"
-                            >
-                                Buka modal atur jumlah
-                            </button>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" x-show="totalTeams > 0" x-cloak>
+                @foreach ($categories as $cat)
+                    <template x-for="slotIdx in Array.from({ length: getTeamCount({{ $cat->id }}) }, (_, i) => i)" :key="'slot-' + {{ $cat->id }} + '-' + slotIdx">
+                        <div
+                            class="rounded-2xl border border-line bg-surface-muted/35 p-3.5 flex items-center justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <span
+                                    class="text-xs sm:text-sm font-bold text-ink block truncate"
+                                    x-text="getTeamCount({{ $cat->id }}) > 1 ? @js($cat->display_name) + ' · Tim ' + String.fromCharCode(65 + slotIdx) : @js($cat->display_name)"
+                                ></span>
+                                <button
+                                    type="button"
+                                    @click="openPlayerModal('{{ $cat->level->value }}', @js($cat->level->label()), getTeamCount({{ $cat->id }}) > 1 ? @js($cat->display_name) + ' · Tim ' + String.fromCharCode(65 + slotIdx) : @js($cat->display_name), {{ (int) $cat->min_players }}, {{ (int) $cat->max_players }}, {{ $cat->id }}, slotIdx)"
+                                    class="text-[11px] font-semibold text-accent hover:underline mt-0.5"
+                                >
+                                    Buka modal atur jumlah
+                                </button>
+                            </div>
+                            <div class="inline-flex items-center rounded-xl border border-line-strong bg-surface p-1 gap-1 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="stepSlot({{ $cat->id }}, slotIdx, -1, 99)"
+                                    :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) <= 0"
+                                    aria-label="Kurangi perkiraan pemain"
+                                    class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
+                                >&minus;</button>
+                                <input
+                                    type="text"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    :value="getSlotPlayers({{ $cat->id }}, slotIdx) ?? ''"
+                                    @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers({{ $cat->id }}, slotIdx, v); $event.target.value = v ?? ''"
+                                    placeholder="0"
+                                    aria-label="Perkiraan jumlah pemain"
+                                    class="w-11 h-10 rounded-lg border border-line bg-surface text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                                />
+                                <button
+                                    type="button"
+                                    @click="stepSlot({{ $cat->id }}, slotIdx, 1, 99)"
+                                    :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) >= 99"
+                                    aria-label="Tambah perkiraan pemain"
+                                    class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
+                                >+</button>
+                            </div>
                         </div>
-                        <div class="inline-flex items-center rounded-xl border border-line-strong bg-surface p-1 gap-1 shrink-0">
-                            <button
-                                type="button"
-                                @click="step('{{ $alpineKey }}', -1, 99)"
-                                :disabled="toInt({{ $alpineKey }}) <= 0"
-                                aria-label="Kurangi perkiraan pemain {{ $lvl['label'] }}"
-                                class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
-                            >&minus;</button>
-                            <input
-                                type="text"
-                                inputmode="numeric"
-                                pattern="[0-9]*"
-                                :value="{{ $alpineKey }} ?? ''"
-                                @input="{{ $alpineKey }} = clamp($event.target.value, 0, 99); $event.target.value = {{ $alpineKey }} ?? ''"
-                                placeholder="0"
-                                aria-label="Perkiraan jumlah pemain {{ $lvl['label'] }}"
-                                class="w-11 h-10 rounded-lg border border-line bg-surface text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
-                            />
-                            <button
-                                type="button"
-                                @click="step('{{ $alpineKey }}', 1, 99)"
-                                :disabled="toInt({{ $alpineKey }}) >= 99"
-                                aria-label="Tambah perkiraan pemain {{ $lvl['label'] }}"
-                                class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
-                            >+</button>
-                        </div>
-                    </div>
+                    </template>
                 @endforeach
             </div>
         </div>
@@ -505,12 +920,12 @@
             <div class="px-5 pt-5 sm:px-6 space-y-5">
                 {{-- Stepper Besar Ramah Ponsel --}}
                 <div class="rounded-2xl border border-line bg-surface-muted/40 p-4 flex flex-col items-center gap-3">
-                    <span class="text-xs font-semibold text-ink-muted" x-text="'Total Perkiraan Atlet (' + modalLevelLabel + ')'"></span>
+                    <span class="text-xs font-semibold text-ink-muted" x-text="'Perkiraan Atlet · ' + modalCatName"></span>
                     <div class="inline-flex items-center rounded-2xl border border-line-strong bg-surface p-1.5 gap-2">
                         <button
                             type="button"
-                            @click="step(modalLevelKey, -1, 99)"
-                            :disabled="toInt($data[modalLevelKey]) <= 0"
+                            @click="stepSlot(modalCatId, modalSlotIdx, -1, 99)"
+                            :disabled="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) <= 0"
                             aria-label="Kurangi perkiraan pemain"
                             class="pressable inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-muted/70 border border-line text-ink font-bold text-xl transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
                         >&minus;</button>
@@ -518,16 +933,16 @@
                             type="text"
                             inputmode="numeric"
                             pattern="[0-9]*"
-                            :value="$data[modalLevelKey] ?? ''"
-                            @input="$data[modalLevelKey] = clamp($event.target.value, 0, 99); $event.target.value = $data[modalLevelKey] ?? ''"
+                            :value="getSlotPlayers(modalCatId, modalSlotIdx) ?? ''"
+                            @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers(modalCatId, modalSlotIdx, v); $event.target.value = v ?? ''"
                             placeholder="0"
                             aria-label="Input perkiraan jumlah pemain"
                             class="w-20 h-12 rounded-xl border border-line bg-surface text-center text-xl font-extrabold text-ink tabular-nums focus:outline-none focus:border-accent"
                         />
                         <button
                             type="button"
-                            @click="step(modalLevelKey, 1, 99)"
-                            :disabled="toInt($data[modalLevelKey]) >= 99"
+                            @click="stepSlot(modalCatId, modalSlotIdx, 1, 99)"
+                            :disabled="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) >= 99"
                             aria-label="Tambah perkiraan pemain"
                             class="pressable inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-muted/70 border border-line text-ink font-bold text-xl transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
                         >+</button>
@@ -539,8 +954,8 @@
                         <template x-for="preset in quickPresets" :key="preset">
                             <button
                                 type="button"
-                                @click="$data[modalLevelKey] = preset"
-                                :class="toInt($data[modalLevelKey]) === preset ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-surface text-ink-muted hover:text-ink'"
+                                @click="setSlotPlayers(modalCatId, modalSlotIdx, preset)"
+                                :class="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) === preset ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-surface text-ink-muted hover:text-ink'"
                                 class="pressable px-3 py-1.5 rounded-xl border text-xs font-bold tabular-nums transition min-h-[36px]"
                                 x-text="preset + ' Atlet'"
                             ></button>

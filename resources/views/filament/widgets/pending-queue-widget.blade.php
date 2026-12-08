@@ -45,7 +45,7 @@
                                         {{ $team->registration->school->name }}
                                     </p>
                                     <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                        {{ $team->category->display_name }} &middot; Diperbarui {{ $team->updated_at->diffForHumans() }}
+                                        {{ $team->display_name }} &middot; Diperbarui {{ $team->updated_at->diffForHumans() }}
                                     </p>
                                 </div>
                                 <a href="{{ $teamUrl }}" wire:navigate class="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline shrink-0">

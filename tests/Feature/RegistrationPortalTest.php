@@ -440,3 +440,156 @@ test('loi pdf view renders category checkmarks and bagian 6.1 service labels acc
         ->toContain('Paket Konsumsi (Meal Box) Harian selama hari pertandingan')
         ->and(substr_count($html, '&#10003;'))->toBe(3); // 2 selected teams (SMP Putra, SMA Putri) + 1 selected hotel service
 });
+
+test('per-category player estimates sum accurately across putra and putri in same level', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $smaPutra = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+    ]);
+    $smaPutri = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRI,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Sudirman No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah SMA')
+        ->set('selectedCategories', [$smaPutra->id, $smaPutri->id])
+        ->set('estimatedPlayersByCategory', [
+            $smaPutra->id => 10,
+            $smaPutri->id => 10,
+        ])
+        ->set('total_delegation', null)
+        ->set('manager_name', 'Manajer SMA')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'sma@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasNoErrors();
+
+    $registration = Registration::query()
+        ->where('school_id', $school->id)
+        ->with(['teams.category', 'tournament', 'school', 'services.servicePackage'])
+        ->firstOrFail();
+
+    expect($registration->estimated_players_sma)->toBe(20)
+        ->and($registration->total_delegation)->toBe(20)
+        ->and($registration->teams)->toHaveCount(2)
+        ->and($registration->teams->pluck('estimated_players')->all())->toBe([10, 10]);
+
+    $html = view('pdf.loi', [
+        'registration' => $registration,
+        'servicePackages' => collect(),
+    ])->render();
+
+    expect($html)
+        ->toContain('20 Atlet')
+        ->toContain('Total Tim: 2 Tim')
+        ->toContain('20 Orang');
+});
+
+test('school can register two teams in the same category and cannot share duplicate nisn across teams', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $smaPutra = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'max_teams_per_school' => 2,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    // Exceeding max_teams_per_school (3 > 2) is rejected
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Merdeka No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah')
+        ->set('categoryTeamCounts', [$smaPutra->id => 3])
+        ->set('manager_name', 'Manajer')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'mgr@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasErrors(['categories']);
+
+    // Registering 2 teams in SMA Putra succeeds with auto Tim A & Tim B labels
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Merdeka No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah')
+        ->set('categoryTeamCounts', [$smaPutra->id => 2])
+        ->set('teamEstimatedPlayers', [
+            $smaPutra->id => [0 => 10, 1 => 10],
+        ])
+        ->set('total_delegation', null)
+        ->set('manager_name', 'Manajer')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'mgr@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasNoErrors();
+
+    $registration = Registration::query()
+        ->where('school_id', $school->id)
+        ->with(['teams.category', 'tournament', 'school', 'services.servicePackage'])
+        ->firstOrFail();
+
+    expect($registration->teams)->toHaveCount(2)
+        ->and($registration->teams->pluck('team_label')->all())->toBe(['Tim A', 'Tim B'])
+        ->and($registration->teams->pluck('estimated_players')->all())->toBe([10, 10])
+        ->and($registration->estimated_players_sma)->toBe(20)
+        ->and($registration->total_delegation)->toBe(20);
+
+    $html = view('pdf.loi', [
+        'registration' => $registration,
+        'servicePackages' => collect(),
+    ])->render();
+
+    expect($html)
+        ->toContain('Ya (2 Tim)')
+        ->toContain('Total Tim: 2 Tim')
+        ->toContain('20 Atlet')
+        ->toContain('20 Orang');
+
+    // Adding the same NISN to Tim B after registering it in Tim A is rejected
+    [$teamA, $teamB] = $registration->teams->all();
+
+    Livewire::test(Dashboard::class)
+        ->set('selectedTeamId', $teamA->id)
+        ->set('player_full_name', 'Pemain Satu')
+        ->set('player_nisn', '1234567890')
+        ->set('player_birth_place', 'Indramayu')
+        ->set('player_birth_date', '2009-01-01')
+        ->set('player_grade', '11')
+        ->set('player_jersey_number', 7)
+        ->call('addPlayer')
+        ->assertHasNoErrors();
+
+    Livewire::test(Dashboard::class)
+        ->set('selectedTeamId', $teamB->id)
+        ->set('player_full_name', 'Pemain Duplikat')
+        ->set('player_nisn', '1234567890')
+        ->set('player_birth_place', 'Indramayu')
+        ->set('player_birth_date', '2009-01-01')
+        ->set('player_grade', '11')
+        ->set('player_jersey_number', 8)
+        ->call('addPlayer')
+        ->assertHasErrors(['player_nisn']);
+});

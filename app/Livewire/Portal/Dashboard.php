@@ -9,6 +9,7 @@ use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
 use App\Enums\DiscountStatus;
 use App\Enums\DocumentType;
+use App\Enums\EducationLevel;
 use App\Enums\EntryPath;
 use App\Enums\InvoiceStatus;
 use App\Enums\OfficialRole;
@@ -30,6 +31,7 @@ use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\User;
 use App\Services\PricingService;
+use App\Services\PublicSchoolRegionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -59,11 +61,46 @@ class Dashboard extends Component
     // LOI Form Fields (Formulir 6.1)
     public string $school_name = '';
 
+    public ?string $school_npsn = null;
+
     public string $school_address = '';
 
     public string $school_city = '';
 
     public string $school_province = 'Jawa Barat';
+
+    public ?string $school_province_code = null;
+
+    public ?string $school_regency_code = null;
+
+    public ?string $school_district_code = null;
+
+    public string $school_district = '';
+
+    public ?string $school_village_code = null;
+
+    public string $school_village = '';
+
+    public ?string $school_postal_code = null;
+
+    public string $schoolSearchQuery = '';
+
+    /** @var list<array{npsn: string, name: string, jenis: string, status: string, address: ?string, province_id: ?string, regency_id: ?string, district_id: ?string, province_name: ?string, regency_name: ?string, district_name: ?string, village_name: ?string}> */
+    public array $schoolSearchResults = [];
+
+    /** @var list<array{id: string, name: string}> */
+    public array $provinceOptions = [];
+
+    /** @var list<array{id: string, name: string}> */
+    public array $regencyOptions = [];
+
+    /** @var list<array{id: string, name: string}> */
+    public array $districtOptions = [];
+
+    /** @var list<array{id: string, name: string}> */
+    public array $villageOptions = [];
+
+    public bool $regionApiAvailable = true;
 
     public string $principal_name = '';
 
@@ -72,11 +109,20 @@ class Dashboard extends Component
     /** @var array<int> */
     public array $selectedCategories = [];
 
+    /** @var array<int, int> */
+    public array $categoryTeamCounts = [];
+
+    /** @var array<int, array<int, int|null>> */
+    public array $teamEstimatedPlayers = [];
+
     public ?int $estimated_players_sd = null;
 
     public ?int $estimated_players_smp = null;
 
     public ?int $estimated_players_sma = null;
+
+    /** @var array<int, int|null> */
+    public array $estimatedPlayersByCategory = [];
 
     public ?int $total_delegation = null;
 
@@ -192,9 +238,18 @@ class Dashboard extends Component
 
         $this->registrationId = $registration->id;
         $this->school_name = $isPlaceholderSchool ? '' : (string) $school->name;
+        $this->school_npsn = $school->npsn;
         $this->school_address = (string) ($school->address ?? '');
         $this->school_city = ($school->city === '-' || $isPlaceholderSchool) ? '' : (string) $school->city;
         $this->school_province = (string) ($school->province ?: 'Jawa Barat');
+        $this->school_province_code = $school->province_code;
+        $this->school_regency_code = $school->regency_code;
+        $this->school_district_code = $school->district_code;
+        $this->school_district = (string) ($school->district ?? '');
+        $this->school_village_code = $school->village_code;
+        $this->school_village = (string) ($school->village ?? '');
+        $this->school_postal_code = $school->postal_code;
+        $this->regionApiAvailable = true;
         $this->principal_name = (string) ($registration->principal_name ?? '');
         $this->principal_nip = $registration->principal_nip;
         $this->estimated_players_sd = $registration->estimated_players_sd;
@@ -206,7 +261,33 @@ class Dashboard extends Component
         $this->manager_email = (string) ($registration->manager_email ?? $user->email);
         $this->notes = $registration->notes;
 
-        $this->selectedCategories = $registration->teams()->pluck('category_id')->toArray();
+        $existingTeams = $registration->teams()->with('category')->orderBy('id')->get();
+        $this->selectedCategories = $existingTeams->pluck('category_id')->unique()->values()->toArray();
+
+        $teamsByCat = $existingTeams->groupBy('category_id');
+        foreach ($teamsByCat as $catId => $catTeams) {
+            $this->categoryTeamCounts[(int) $catId] = $catTeams->count();
+            foreach ($catTeams->values() as $slotIdx => $team) {
+                $this->teamEstimatedPlayers[(int) $catId][$slotIdx] = $team->estimated_players;
+            }
+        }
+
+        $teamsByLevel = $existingTeams->groupBy(fn (Team $team): string => $team->category->level->value);
+        foreach ($existingTeams as $team) {
+            $estimate = $team->estimated_players;
+            if ($estimate === null) {
+                $lvl = $team->category->level->value;
+                $sameLevelCount = $teamsByLevel->get($lvl)?->count() ?? 0;
+                if ($sameLevelCount === 1) {
+                    $estimate = match ($team->category->level) {
+                        EducationLevel::SD => $registration->estimated_players_sd,
+                        EducationLevel::SMP => $registration->estimated_players_smp,
+                        EducationLevel::SMA => $registration->estimated_players_sma,
+                    };
+                }
+            }
+            $this->estimatedPlayersByCategory[(int) $team->category_id] = $estimate;
+        }
 
         foreach ($registration->services as $service) {
             $this->selectedServices[$service->service_package_id] = $service->quantity;
@@ -271,22 +352,207 @@ class Dashboard extends Component
         $this->selectedServices[$packageId] = max(0, $current - 1);
     }
 
+    public function updatedSchoolSearchQuery(string $value): void
+    {
+        $trimmed = trim($value);
+        if (mb_strlen($trimmed) < 3) {
+            $this->schoolSearchResults = [];
+
+            return;
+        }
+
+        $this->schoolSearchResults = app(PublicSchoolRegionService::class)->searchSchools($trimmed);
+    }
+
+    public function clearSchoolSearch(): void
+    {
+        $this->schoolSearchQuery = '';
+        $this->schoolSearchResults = [];
+    }
+
+    public function selectSchoolFromApi(string $npsn): void
+    {
+        $results = app(PublicSchoolRegionService::class)->searchSchools($npsn);
+        $detail = $results[0] ?? null;
+
+        if ($detail === null) {
+            $this->dispatch('toast', type: 'error', message: 'Detail sekolah tidak ditemukan di server Kemendikbud.');
+
+            return;
+        }
+
+        $this->applySchoolDetail($detail);
+    }
+
+    /**
+     * Apply school detail payload (from Alpine lookup or Livewire) into LOI form fields.
+     *
+     * @param  array<string, mixed>  $detail
+     */
+    public function applySchoolDetail(array $detail): void
+    {
+        $this->school_name = (string) ($detail['name'] ?? '');
+        $this->school_npsn = isset($detail['npsn']) ? (string) $detail['npsn'] : null;
+        if (! empty($detail['address'])) {
+            $this->school_address = (string) $detail['address'];
+        }
+        $this->school_postal_code = isset($detail['postal_code']) ? (string) $detail['postal_code'] : null;
+
+        if (! empty($detail['province_id'])) {
+            $this->school_province_code = (string) $detail['province_id'];
+        }
+        if (! empty($detail['province_name'])) {
+            $this->school_province = (string) $detail['province_name'];
+        }
+        if (! empty($detail['regency_id'])) {
+            $this->school_regency_code = (string) $detail['regency_id'];
+        }
+        if (! empty($detail['regency_name'])) {
+            $this->school_city = (string) $detail['regency_name'];
+        }
+        if (! empty($detail['district_id'])) {
+            $this->school_district_code = (string) $detail['district_id'];
+        }
+        if (! empty($detail['district_name'])) {
+            $this->school_district = (string) $detail['district_name'];
+        }
+        if (! empty($detail['village_id'])) {
+            $this->school_village_code = (string) $detail['village_id'];
+        }
+        if (! empty($detail['village_name'])) {
+            $this->school_village = (string) $detail['village_name'];
+        }
+
+        $this->hydrateRegionOptions();
+
+        // Match district/village codes by name when search result omits their IDs
+        $api = app(PublicSchoolRegionService::class);
+        if ($this->school_district_code === null && $this->school_district !== '' && ! empty($this->districtOptions)) {
+            $matchedDistrict = $this->findOptionByName($this->districtOptions, $this->school_district);
+            if ($matchedDistrict !== null) {
+                $this->school_district_code = $matchedDistrict['id'];
+                $this->villageOptions = $api->getVillages($matchedDistrict['id']);
+            }
+        }
+
+        if ($this->school_village_code === null && $this->school_village !== '' && ! empty($this->villageOptions)) {
+            $matchedVillage = $this->findOptionByName($this->villageOptions, $this->school_village);
+            if ($matchedVillage !== null) {
+                $this->school_village_code = $matchedVillage['id'];
+            }
+        }
+
+        $this->clearSchoolSearch();
+        $this->dispatch('toast', type: 'success', message: 'Data sekolah diisi otomatis. Kosongkan NPSN jika mendaftarkan beberapa jenjang dalam satu yayasan.');
+    }
+
+    public function updatedSchoolProvinceCode(?string $code): void
+    {
+        $this->school_regency_code = null;
+        $this->school_city = '';
+        $this->school_district_code = null;
+        $this->school_district = '';
+        $this->school_village_code = null;
+        $this->school_village = '';
+        $this->school_postal_code = null;
+        $this->regencyOptions = [];
+        $this->districtOptions = [];
+        $this->villageOptions = [];
+
+        if (! $code) {
+            return;
+        }
+
+        $matched = $this->findOptionById($this->provinceOptions, $code);
+        if ($matched !== null) {
+            $this->school_province = $matched['name'];
+        }
+
+        $this->regencyOptions = app(PublicSchoolRegionService::class)->getRegencies($code);
+    }
+
+    public function updatedSchoolRegencyCode(?string $code): void
+    {
+        $this->school_district_code = null;
+        $this->school_district = '';
+        $this->school_village_code = null;
+        $this->school_village = '';
+        $this->school_postal_code = null;
+        $this->districtOptions = [];
+        $this->villageOptions = [];
+
+        if (! $code) {
+            return;
+        }
+
+        $matched = $this->findOptionById($this->regencyOptions, $code);
+        if ($matched !== null) {
+            $this->school_city = $matched['name'];
+        }
+
+        $this->districtOptions = app(PublicSchoolRegionService::class)->getDistricts($code);
+    }
+
+    public function updatedSchoolDistrictCode(?string $code): void
+    {
+        $this->school_village_code = null;
+        $this->school_village = '';
+        $this->school_postal_code = null;
+        $this->villageOptions = [];
+
+        if (! $code) {
+            return;
+        }
+
+        $matched = $this->findOptionById($this->districtOptions, $code);
+        if ($matched !== null) {
+            $this->school_district = $matched['name'];
+        }
+
+        $this->villageOptions = app(PublicSchoolRegionService::class)->getVillages($code);
+    }
+
+    public function updatedSchoolVillageCode(?string $code): void
+    {
+        if (! $code) {
+            return;
+        }
+
+        foreach ($this->villageOptions as $option) {
+            if ($option['id'] === $code) {
+                $this->school_village = $option['name'];
+
+                return;
+            }
+        }
+    }
+
     public function submitLoiAction(SubmitLoi $submitLoi): void
     {
         $this->validate([
             'school_name' => 'required|string|max:255',
+            'school_npsn' => 'nullable|string|max:20',
             'school_address' => 'required|string|max:500',
             'school_city' => 'required|string|max:120',
             'school_province' => 'required|string|max:120',
+            'school_district' => 'nullable|string|max:120',
+            'school_village' => 'nullable|string|max:120',
+            'school_postal_code' => 'nullable|string|max:10',
             'principal_name' => 'required|string|max:255',
             'principal_nip' => 'nullable|string|max:60',
             'manager_name' => 'required|string|max:255',
             'manager_phone' => 'required|string|max:50',
             'manager_email' => 'required|email|max:255',
-            'selectedCategories' => 'required|array|min:1',
+            'selectedCategories' => 'nullable|array',
+            'categoryTeamCounts' => 'array',
+            'categoryTeamCounts.*' => 'integer|min:0|max:20',
+            'teamEstimatedPlayers' => 'array',
+            'teamEstimatedPlayers.*.*' => 'nullable|integer|min:0|max:99',
             'estimated_players_sd' => 'nullable|integer|min:0|max:99',
             'estimated_players_smp' => 'nullable|integer|min:0|max:99',
             'estimated_players_sma' => 'nullable|integer|min:0|max:99',
+            'estimatedPlayersByCategory' => 'array',
+            'estimatedPlayersByCategory.*' => 'nullable|integer|min:0|max:99',
             'total_delegation' => 'nullable|integer|min:0|max:500',
             'notes' => 'nullable|string|max:1000',
         ], [
@@ -317,47 +583,126 @@ class Dashboard extends Component
             return;
         }
 
-        $levelFlags = Category::query()
-            ->whereIn('id', $this->selectedCategories)
-            ->get()
+        // Determine target team counts per category (supporting both categoryTeamCounts & legacy selectedCategories)
+        $counts = [];
+        foreach ($this->categoryTeamCounts as $rawCatId => $rawCount) {
+            $catId = (int) $rawCatId;
+            $count = (int) $rawCount;
+            if ($catId > 0 && $count > 0) {
+                $counts[$catId] = $count;
+            }
+        }
+        if (empty($counts)) {
+            foreach ($this->selectedCategories as $rawCatId) {
+                $catId = (int) $rawCatId;
+                if ($catId > 0) {
+                    $counts[$catId] = ($counts[$catId] ?? 0) + 1;
+                }
+            }
+        }
+
+        if (empty($counts)) {
+            $this->addError('selectedCategories', 'Pilih minimal satu kategori tim yang akan diikuti.');
+            $this->dispatch('toast', type: 'error', message: 'Pilih minimal satu kategori tim yang akan diikuti.');
+
+            return;
+        }
+
+        $selectedCats = Category::query()
+            ->whereIn('id', array_keys($counts))
+            ->get();
+
+        $levelFlags = $selectedCats
             ->map(fn (Category $c): string => $c->level->value)
             ->unique()
             ->values()
             ->all();
 
-        $computedPlayers = (int) ($this->estimated_players_sd ?? 0)
-            + (int) ($this->estimated_players_smp ?? 0)
-            + (int) ($this->estimated_players_sma ?? 0);
+        $categoryEstimates = [];
+        $slotEstimates = [];
+        $hasCategoryEstimate = false;
+        $levelTotals = ['sd' => 0, 'smp' => 0, 'sma' => 0];
+
+        foreach ($selectedCats as $cat) {
+            $count = $counts[$cat->id] ?? 0;
+            for ($slotIdx = 0; $slotIdx < $count; $slotIdx++) {
+                $rawVal = null;
+                $hasKey = false;
+
+                if (isset($this->teamEstimatedPlayers[$cat->id]) && array_key_exists($slotIdx, $this->teamEstimatedPlayers[$cat->id])) {
+                    $hasKey = true;
+                    $rawVal = $this->teamEstimatedPlayers[$cat->id][$slotIdx];
+                } elseif ($count === 1 && array_key_exists($cat->id, $this->estimatedPlayersByCategory)) {
+                    $hasKey = true;
+                    $rawVal = $this->estimatedPlayersByCategory[$cat->id];
+                }
+
+                if ($hasKey) {
+                    $val = ($rawVal !== null && (int) $rawVal > 0) ? (int) $rawVal : null;
+                    $slotEstimates[$cat->id][$slotIdx] = $val;
+                    if ($count === 1) {
+                        $categoryEstimates[$cat->id] = $val;
+                    }
+                    if ($val !== null) {
+                        $hasCategoryEstimate = true;
+                        $levelTotals[$cat->level->value] += $val;
+                    }
+                }
+            }
+        }
+
+        $estSd = $hasCategoryEstimate ? ($levelTotals['sd'] > 0 ? $levelTotals['sd'] : null) : $this->estimated_players_sd;
+        $estSmp = $hasCategoryEstimate ? ($levelTotals['smp'] > 0 ? $levelTotals['smp'] : null) : $this->estimated_players_smp;
+        $estSma = $hasCategoryEstimate ? ($levelTotals['sma'] > 0 ? $levelTotals['sma'] : null) : $this->estimated_players_sma;
+
+        $computedPlayers = (int) ($estSd ?? 0) + (int) ($estSmp ?? 0) + (int) ($estSma ?? 0);
 
         $delegation = $this->total_delegation !== null && $this->total_delegation > 0
             ? $this->total_delegation
             : ($computedPlayers > 0 ? $computedPlayers : null);
 
         try {
-            $submitLoi->execute(
+            $updatedRegistration = $submitLoi->execute(
                 $registration,
-                $this->selectedCategories,
+                array_keys($counts),
                 [
                     'manager_name' => trim($this->manager_name),
                     'manager_phone' => trim($this->manager_phone),
                     'manager_email' => trim($this->manager_email),
                     'principal_name' => trim($this->principal_name),
                     'principal_nip' => $this->principal_nip ? trim($this->principal_nip) : null,
-                    'estimated_players_sd' => $this->estimated_players_sd,
-                    'estimated_players_smp' => $this->estimated_players_smp,
-                    'estimated_players_sma' => $this->estimated_players_sma,
+                    'estimated_players_sd' => $estSd,
+                    'estimated_players_smp' => $estSmp,
+                    'estimated_players_sma' => $estSma,
                     'total_delegation' => $delegation,
                     'notes' => $this->notes,
                 ],
                 $this->selectedServices,
                 [
                     'name' => trim($this->school_name),
+                    'npsn' => $this->school_npsn ? trim($this->school_npsn) : null,
                     'address' => trim($this->school_address),
                     'city' => trim($this->school_city),
+                    'regency' => trim($this->school_city),
+                    'regency_code' => $this->school_regency_code,
+                    'district_code' => $this->school_district_code,
+                    'district' => $this->school_district !== '' ? trim($this->school_district) : null,
+                    'village_code' => $this->school_village_code,
+                    'village' => $this->school_village !== '' ? trim($this->school_village) : null,
+                    'postal_code' => $this->school_postal_code ? trim($this->school_postal_code) : null,
                     'province' => trim($this->school_province),
+                    'province_code' => $this->school_province_code,
                     'level_flags' => $levelFlags,
-                ]
+                ],
+                $categoryEstimates,
+                $counts,
+                $slotEstimates
             );
+
+            $this->estimated_players_sd = $updatedRegistration->estimated_players_sd;
+            $this->estimated_players_smp = $updatedRegistration->estimated_players_smp;
+            $this->estimated_players_sma = $updatedRegistration->estimated_players_sma;
+            $this->selectedCategories = $updatedRegistration->teams->pluck('category_id')->unique()->values()->toArray();
 
             $msg = 'Formulir Konfirmasi (LOI) berhasil disimpan!';
             session()->flash('success', $msg);
@@ -435,6 +780,20 @@ class Dashboard extends Component
         // Check if jersey number already taken in this team
         if ($team->players()->where('jersey_number', $this->player_jersey_number)->exists()) {
             $this->addError('player_jersey_number', 'Nomor punggung '.$this->player_jersey_number.' sudah dipakai oleh pemain lain di tim ini.');
+
+            return;
+        }
+
+        // Strict NISN uniqueness across all teams in the same tournament
+        $normalizedNisn = trim($this->player_nisn);
+        $duplicateOtherTeam = Player::query()
+            ->where('nisn', $normalizedNisn)
+            ->where('team_id', '!=', $team->id)
+            ->whereHas('team.registration', fn ($q) => $q->where('tournament_id', $this->tournamentId))
+            ->exists();
+
+        if ($duplicateOtherTeam) {
+            $this->addError('player_nisn', "NISN {$normalizedNisn} sudah terdaftar pada tim lain di turnamen ini.");
 
             return;
         }
@@ -905,5 +1264,92 @@ class Dashboard extends Component
             ->findOrFail($this->registrationId);
 
         return $registration;
+    }
+
+    private function hydrateRegionOptions(): void
+    {
+        $api = app(PublicSchoolRegionService::class);
+        if (empty($this->provinceOptions)) {
+            $this->provinceOptions = $api->getProvinces();
+        }
+
+        $this->regionApiAvailable = ! empty($this->provinceOptions);
+        if (! $this->regionApiAvailable) {
+            return;
+        }
+
+        if ($this->school_province_code === null && $this->school_province !== '') {
+            $matched = $this->findOptionByName($this->provinceOptions, $this->school_province);
+            if ($matched !== null) {
+                $this->school_province_code = $matched['id'];
+            }
+        }
+
+        if ($this->school_province_code !== null) {
+            $this->regencyOptions = $api->getRegencies($this->school_province_code);
+            if ($this->school_regency_code === null && $this->school_city !== '') {
+                $matched = $this->findOptionByName($this->regencyOptions, $this->school_city);
+                if ($matched !== null) {
+                    $this->school_regency_code = $matched['id'];
+                }
+            }
+        }
+
+        if ($this->school_regency_code !== null) {
+            $this->districtOptions = $api->getDistricts($this->school_regency_code);
+            if ($this->school_district_code === null && $this->school_district !== '') {
+                $matched = $this->findOptionByName($this->districtOptions, $this->school_district);
+                if ($matched !== null) {
+                    $this->school_district_code = $matched['id'];
+                }
+            }
+        }
+
+        if ($this->school_district_code !== null) {
+            $this->villageOptions = $api->getVillages($this->school_district_code);
+            if ($this->school_village_code === null && $this->school_village !== '') {
+                $matched = $this->findOptionByName($this->villageOptions, $this->school_village);
+                if ($matched !== null) {
+                    $this->school_village_code = $matched['id'];
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  list<array{id: string, name: string}>  $options
+     * @return array{id: string, name: string}|null
+     */
+    private function findOptionById(array $options, string $id): ?array
+    {
+        foreach ($options as $option) {
+            if ($option['id'] === $id) {
+                return $option;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @template T of array{id: string, name: string}
+     *
+     * @param  array<int, T>  $options
+     * @return T|null
+     */
+    private function findOptionByName(array $options, string $name): ?array
+    {
+        $target = mb_strtolower(trim($name));
+        if ($target === '') {
+            return null;
+        }
+
+        foreach ($options as $option) {
+            if (mb_strtolower(trim($option['name'])) === $target) {
+                return $option;
+            }
+        }
+
+        return null;
     }
 }

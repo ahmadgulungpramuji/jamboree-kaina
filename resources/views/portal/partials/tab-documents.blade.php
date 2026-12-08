@@ -50,7 +50,7 @@
                         <select id="uploadTargetId" wire:model="uploadTargetId" class="input-field">
                             <option value="">Pilih pemain...</option>
                             @foreach ($registration->teams as $t)
-                                <optgroup label="{{ $t->category->display_name }}">
+                                <optgroup label="{{ $t->display_name }}">
                                     @foreach ($t->players as $pl)
                                         <option value="{{ $pl->id }}">#{{ $pl->jersey_number }} &mdash; {{ $pl->full_name }} ({{ $pl->nisn }})</option>
                                     @endforeach
@@ -65,7 +65,7 @@
                         <select id="uploadTargetId" wire:model="uploadTargetId" class="input-field">
                             <option value="">Pilih tim...</option>
                             @foreach ($registration->teams as $t)
-                                <option value="{{ $t->id }}">{{ $t->category->display_name }}</option>
+                                <option value="{{ $t->id }}">{{ $t->display_name }}</option>
                             @endforeach
                         </select>
                         @error('uploadTargetId') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
@@ -197,9 +197,9 @@
                                 <td class="py-3.5 pl-6 pr-3 font-bold text-ink">{{ $doc->type->label() }}</td>
                                 <td class="py-3.5 px-3 text-ink-muted">
                                     @if ($doc->documentable instanceof \App\Models\Player)
-                                        {{ $doc->documentable->full_name }} ({{ $doc->documentable->team->category->display_name }})
+                                        {{ $doc->documentable->full_name }} ({{ $doc->documentable->team->display_name }})
                                     @elseif ($doc->documentable instanceof \App\Models\Team)
-                                        Tim {{ $doc->documentable->category->display_name }}
+                                        Tim {{ $doc->documentable->display_name }}
                                     @else
                                         Surat LOI Sekolah
                                     @endif
@@ -258,7 +258,7 @@
                                     @if ($doc->documentable instanceof \App\Models\Player)
                                         {{ $doc->documentable->full_name }}
                                     @elseif ($doc->documentable instanceof \App\Models\Team)
-                                        Tim {{ $doc->documentable->category->display_name }}
+                                        Tim {{ $doc->documentable->display_name }}
                                     @else
                                         Surat LOI Sekolah
                                     @endif

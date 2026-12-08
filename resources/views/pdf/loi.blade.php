@@ -2,26 +2,37 @@
     $school = $registration->school;
     $tournament = $registration->tournament;
 
-    $selectedMap = [];
+    $selectedCounts = [];
+    $levelTeamSum = ['sd' => 0, 'smp' => 0, 'sma' => 0];
+    $levelHasTeamEst = ['sd' => false, 'smp' => false, 'sma' => false];
+
     foreach ($registration->teams as $team) {
-        $key = $team->category->level->value . '_' . $team->category->gender->value;
-        $selectedMap[$key] = true;
+        $lvlKey = $team->category->level->value;
+        $key = $lvlKey . '_' . $team->category->gender->value;
+        $selectedCounts[$key] = ($selectedCounts[$key] ?? 0) + 1;
+
+        if ($team->estimated_players !== null) {
+            $levelTeamSum[$lvlKey] += (int) $team->estimated_players;
+            $levelHasTeamEst[$lvlKey] = true;
+        }
     }
 
     $savedServices = $registration->services->keyBy('service_package_id');
     $hasAnyService = $registration->services->isNotEmpty();
 
+    $estSd = $levelHasTeamEst['sd'] ? $levelTeamSum['sd'] : $registration->estimated_players_sd;
+    $estSmp = $levelHasTeamEst['smp'] ? $levelTeamSum['smp'] : $registration->estimated_players_smp;
+    $estSma = $levelHasTeamEst['sma'] ? $levelTeamSum['sma'] : $registration->estimated_players_sma;
+
     $levels = [
-        ['key' => 'sd', 'label' => 'SD / Sederajat', 'est' => $registration->estimated_players_sd],
-        ['key' => 'smp', 'label' => 'SMP / Sederajat', 'est' => $registration->estimated_players_smp],
-        ['key' => 'sma', 'label' => 'SMA / Sederajat', 'est' => $registration->estimated_players_sma],
+        ['key' => 'sd', 'label' => 'SD / Sederajat', 'est' => $estSd],
+        ['key' => 'smp', 'label' => 'SMP / Sederajat', 'est' => $estSmp],
+        ['key' => 'sma', 'label' => 'SMA / Sederajat', 'est' => $estSma],
     ];
 
     $totalTeams = $registration->teams->count();
     $totalDelegation = $registration->total_delegation
-        ?? ((int) ($registration->estimated_players_sd ?? 0)
-            + (int) ($registration->estimated_players_smp ?? 0)
-            + (int) ($registration->estimated_players_sma ?? 0));
+        ?? ((int) ($estSd ?? 0) + (int) ($estSmp ?? 0) + (int) ($estSma ?? 0));
 
     $submittedDate = ($registration->loi_submitted_at ?? now())->translatedFormat('d F Y');
     $cityLabel = ($school->city && $school->city !== '-') ? $school->city : '......................';
@@ -218,15 +229,34 @@
             <td class="info-colon">:</td>
             <td class="info-value">{{ $school->name }}</td>
         </tr>
+        @if($school->npsn)
+            <tr>
+                <td class="info-label">NPSN</td>
+                <td class="info-colon">:</td>
+                <td class="info-value">{{ $school->npsn }}</td>
+            </tr>
+        @endif
         <tr>
             <td class="info-label">Alamat Lengkap Sekolah</td>
             <td class="info-colon">:</td>
             <td class="info-value">{{ $school->address ?: '-' }}</td>
         </tr>
+        @php
+            $regionParts = array_filter([
+                $school->village ? 'Kel./Desa ' . $school->village : null,
+                $school->district ? 'Kec. ' . $school->district : null,
+                ($school->city && $school->city !== '-') ? $school->city : null,
+                $school->province ?: null,
+            ]);
+            $regionText = implode(', ', $regionParts);
+            if ($regionText !== '' && $school->postal_code) {
+                $regionText .= ' ' . $school->postal_code;
+            }
+        @endphp
         <tr>
-            <td class="info-label">Kota / Kabupaten &amp; Provinsi</td>
+            <td class="info-label">Wilayah Administratif</td>
             <td class="info-colon">:</td>
-            <td class="info-value">{{ trim(($school->city !== '-' ? $school->city : '') . ($school->province ? ', ' . $school->province : ''), ', ') ?: '-' }}</td>
+            <td class="info-value">{{ $regionText !== '' ? $regionText : '-' }}</td>
         </tr>
         <tr>
             <td class="info-label">Nama Kepala Sekolah</td>
@@ -259,14 +289,16 @@
         <tbody>
             @foreach ($levels as $lvl)
                 @php
-                    $hasPutra = $selectedMap[$lvl['key'] . '_putra'] ?? false;
-                    $hasPutri = $selectedMap[$lvl['key'] . '_putri'] ?? false;
+                    $putraCount = $selectedCounts[$lvl['key'] . '_putra'] ?? 0;
+                    $putriCount = $selectedCounts[$lvl['key'] . '_putri'] ?? 0;
+                    $hasPutra = $putraCount > 0;
+                    $hasPutri = $putriCount > 0;
                     $estCount = $lvl['est'];
                 @endphp
                 <tr>
                     <td><strong>{{ $lvl['label'] }}</strong></td>
-                    <td class="center" style="white-space: nowrap;"><span class="chk-inline">[&nbsp;{!! $hasPutra ? '&#10003;' : '&nbsp;' !!}&nbsp;]</span> Ya</td>
-                    <td class="center" style="white-space: nowrap;"><span class="chk-inline">[&nbsp;{!! $hasPutri ? '&#10003;' : '&nbsp;' !!}&nbsp;]</span> Ya</td>
+                    <td class="center" style="white-space: nowrap;"><span class="chk-inline">[&nbsp;{!! $hasPutra ? '&#10003;' : '&nbsp;' !!}&nbsp;]</span> Ya{{ $putraCount > 1 ? ' (' . $putraCount . ' Tim)' : '' }}</td>
+                    <td class="center" style="white-space: nowrap;"><span class="chk-inline">[&nbsp;{!! $hasPutri ? '&#10003;' : '&nbsp;' !!}&nbsp;]</span> Ya{{ $putriCount > 1 ? ' (' . $putriCount . ' Tim)' : '' }}</td>
                     <td class="center">{{ $estCount !== null ? $estCount : '..........' }} Atlet</td>
                 </tr>
             @endforeach

@@ -29,14 +29,35 @@ class SubmitLoi
      *     total_delegation?: int|null,
      * }  $managerData
      * @param  array<int, int>  $services  [service_package_id => quantity]
-     * @param  array{name?: string, address?: string|null, city?: string, province?: string, level_flags?: array<int, string>}  $schoolData
+     * @param  array{
+     *     name?: string,
+     *     npsn?: string|null,
+     *     address?: string|null,
+     *     city?: string,
+     *     regency?: string|null,
+     *     regency_code?: string|null,
+     *     district_code?: string|null,
+     *     district?: string|null,
+     *     village_code?: string|null,
+     *     village?: string|null,
+     *     postal_code?: string|null,
+     *     province?: string,
+     *     province_code?: string|null,
+     *     level_flags?: array<int, string>
+     * }  $schoolData
+     * @param  array<int, int|null>  $categoryEstimates  [category_id => estimated_players]
+     * @param  array<int, int>  $categoryTeamCounts  [category_id => team_count]
+     * @param  array<int, array<int, int|null>>  $slotEstimates  [category_id => [slot_index => estimated_players]]
      */
     public function execute(
         Registration $registration,
         array $categoryIds,
         array $managerData,
         array $services = [],
-        array $schoolData = []
+        array $schoolData = [],
+        array $categoryEstimates = [],
+        array $categoryTeamCounts = [],
+        array $slotEstimates = []
     ): Registration {
         $tournament = $registration->tournament;
 
@@ -47,10 +68,47 @@ class SubmitLoi
             ]);
         }
 
-        if (empty($categoryIds)) {
+        // Build target counts per category
+        $targetCounts = [];
+        if (! empty($categoryTeamCounts)) {
+            foreach ($categoryTeamCounts as $rawCatId => $rawCount) {
+                $catId = (int) $rawCatId;
+                $count = (int) $rawCount;
+                if ($catId > 0 && $count > 0) {
+                    $targetCounts[$catId] = $count;
+                }
+            }
+        } else {
+            foreach ($categoryIds as $rawCatId) {
+                $catId = (int) $rawCatId;
+                if ($catId > 0) {
+                    $targetCounts[$catId] = ($targetCounts[$catId] ?? 0) + 1;
+                }
+            }
+        }
+
+        if (empty($targetCounts)) {
             throw ValidationException::withMessages([
                 'categories' => 'Pilih minimal satu kategori jenjang tim yang akan diikuti.',
             ]);
+        }
+
+        $categoriesById = Category::query()
+            ->whereIn('id', array_keys($targetCounts))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($targetCounts as $catId => $count) {
+            $category = $categoriesById->get($catId);
+            if ($category && $category->max_teams_per_school > 0 && $count > $category->max_teams_per_school) {
+                throw ValidationException::withMessages([
+                    'categories' => sprintf(
+                        'Maksimal %d tim per sekolah untuk kategori %s.',
+                        $category->max_teams_per_school,
+                        $category->display_name
+                    ),
+                ]);
+            }
         }
 
         if (! empty($schoolData)) {
@@ -58,15 +116,66 @@ class SubmitLoi
                 'name' => $schoolData['name'] ?? null,
                 'address' => $schoolData['address'] ?? null,
                 'city' => $schoolData['city'] ?? null,
+                'regency' => $schoolData['regency'] ?? null,
+                'regency_code' => $schoolData['regency_code'] ?? null,
+                'district_code' => $schoolData['district_code'] ?? null,
+                'district' => $schoolData['district'] ?? null,
+                'village_code' => $schoolData['village_code'] ?? null,
+                'village' => $schoolData['village'] ?? null,
+                'postal_code' => $schoolData['postal_code'] ?? null,
                 'province' => $schoolData['province'] ?? null,
+                'province_code' => $schoolData['province_code'] ?? null,
                 'level_flags' => $schoolData['level_flags'] ?? null,
                 'contact_name' => $managerData['manager_name'],
                 'phone' => $managerData['manager_phone'],
                 'email' => $managerData['manager_email'],
             ], static fn (mixed $v): bool => $v !== null);
 
+            if (array_key_exists('npsn', $schoolData)) {
+                $rawNpsn = $schoolData['npsn'];
+                $schoolUpdate['npsn'] = ($rawNpsn !== null && trim((string) $rawNpsn) !== '')
+                    ? trim((string) $rawNpsn)
+                    : null;
+            }
+
             $registration->school->update($schoolUpdate);
         }
+
+        // Normalize per-slot and per-category estimates and compute level totals
+        $normalizedSlotEstimates = [];
+        $levelTotals = ['sd' => 0, 'smp' => 0, 'sma' => 0];
+        $levelHasValue = ['sd' => false, 'smp' => false, 'sma' => false];
+
+        foreach ($targetCounts as $catId => $count) {
+            $category = $categoriesById->get($catId);
+            for ($slotIdx = 0; $slotIdx < $count; $slotIdx++) {
+                $hasKey = false;
+                $rawVal = null;
+
+                if (isset($slotEstimates[$catId]) && array_key_exists($slotIdx, $slotEstimates[$catId])) {
+                    $hasKey = true;
+                    $rawVal = $slotEstimates[$catId][$slotIdx];
+                } elseif ($count === 1 && array_key_exists($catId, $categoryEstimates)) {
+                    $hasKey = true;
+                    $rawVal = $categoryEstimates[$catId];
+                }
+
+                if ($hasKey) {
+                    $est = ($rawVal !== null && (int) $rawVal > 0) ? (int) $rawVal : null;
+                    $normalizedSlotEstimates[$catId][$slotIdx] = $est;
+
+                    if ($est !== null && $category) {
+                        $lvlKey = $category->level->value;
+                        $levelTotals[$lvlKey] += $est;
+                        $levelHasValue[$lvlKey] = true;
+                    }
+                }
+            }
+        }
+
+        $estSd = $levelHasValue['sd'] ? $levelTotals['sd'] : ($managerData['estimated_players_sd'] ?? $registration->estimated_players_sd);
+        $estSmp = $levelHasValue['smp'] ? $levelTotals['smp'] : ($managerData['estimated_players_smp'] ?? $registration->estimated_players_smp);
+        $estSma = $levelHasValue['sma'] ? $levelTotals['sma'] : ($managerData['estimated_players_sma'] ?? $registration->estimated_players_sma);
 
         // Update registration & LOI data
         $registration->update([
@@ -75,35 +184,68 @@ class SubmitLoi
             'manager_email' => $managerData['manager_email'],
             'principal_name' => $managerData['principal_name'] ?? $registration->principal_name,
             'principal_nip' => $managerData['principal_nip'] ?? $registration->principal_nip,
-            'estimated_players_sd' => $managerData['estimated_players_sd'] ?? $registration->estimated_players_sd,
-            'estimated_players_smp' => $managerData['estimated_players_smp'] ?? $registration->estimated_players_smp,
-            'estimated_players_sma' => $managerData['estimated_players_sma'] ?? $registration->estimated_players_sma,
+            'estimated_players_sd' => $estSd,
+            'estimated_players_smp' => $estSmp,
+            'estimated_players_sma' => $estSma,
             'total_delegation' => $managerData['total_delegation'] ?? $registration->total_delegation,
             'notes' => $managerData['notes'] ?? null,
             'status' => RegistrationStatus::LOI_SUBMITTED,
             'loi_submitted_at' => $registration->loi_submitted_at ?? now(),
         ]);
 
-        // Sync teams
-        $existingTeamCategoryIds = $registration->teams()->pluck('category_id')->toArray();
+        // Sync teams per category (supporting multiple teams per category)
+        $existingTeamsByCat = $registration->teams()->orderBy('id')->get()->groupBy('category_id');
 
-        foreach ($categoryIds as $catId) {
-            $catId = (int) $catId;
-            if (! in_array($catId, $existingTeamCategoryIds, true)) {
-                $category = Category::query()->find($catId);
-                if ($category) {
+        foreach ($targetCounts as $catId => $targetCount) {
+            $category = $categoriesById->get($catId);
+            if (! $category) {
+                continue;
+            }
+
+            $existing = $existingTeamsByCat->get($catId, collect())->values();
+
+            for ($slotIdx = 0; $slotIdx < $targetCount; $slotIdx++) {
+                $teamLabel = $targetCount > 1 ? 'Tim '.chr(65 + $slotIdx) : null;
+                $hasEstimateKey = isset($normalizedSlotEstimates[$catId]) && array_key_exists($slotIdx, $normalizedSlotEstimates[$catId]);
+                $estimateVal = $normalizedSlotEstimates[$catId][$slotIdx] ?? null;
+
+                $existingTeam = $existing->get($slotIdx);
+                if ($existingTeam) {
+                    $updateData = ['team_label' => $teamLabel];
+                    if ($hasEstimateKey) {
+                        $updateData['estimated_players'] = $estimateVal;
+                    }
+                    $existingTeam->update($updateData);
+                } else {
                     $registration->teams()->create([
                         'category_id' => $category->id,
+                        'team_label' => $teamLabel,
+                        'estimated_players' => $estimateVal,
                         'status' => TeamStatus::DRAFT,
                     ]);
                 }
             }
+
+            if ($existing->count() > $targetCount) {
+                foreach ($existing->slice($targetCount) as $excessTeam) {
+                    if ($excessTeam->status !== TeamStatus::DRAFT) {
+                        throw ValidationException::withMessages([
+                            'categories' => sprintf(
+                                'Tim %s tidak dapat dikurangi karena sudah berstatus %s.',
+                                $excessTeam->display_name,
+                                $excessTeam->status->label()
+                            ),
+                        ]);
+                    }
+                    $excessTeam->delete();
+                }
+            }
         }
 
-        // Remove unselected teams if still in draft
+        // Remove unselected category teams if still in draft
         $registration->teams()
             ->where('status', TeamStatus::DRAFT)
-            ->whereNotIn('category_id', $categoryIds)
+            ->whereNotIn('category_id', array_keys($targetCounts))
             ->delete();
 
         // Sync services

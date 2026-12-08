@@ -49,17 +49,30 @@ class SchoolResource extends Resource
                                 ->label('Nama Sekolah')
                                 ->required()
                                 ->maxLength(255),
+                            TextInput::make('npsn')
+                                ->label('NPSN')
+                                ->placeholder('Opsional (kosongkan jika gabungan jenjang)')
+                                ->maxLength(20),
                             TextInput::make('region_group')
                                 ->label('Grup Wilayah')
                                 ->placeholder('Contoh: Jawa Barat, Wilayah III Cirebon, DI Yogyakarta')
-                                ->required(),
-                            TextInput::make('city')
-                                ->label('Kota / Kabupaten')
                                 ->required(),
                             TextInput::make('province')
                                 ->label('Provinsi')
                                 ->default('Jawa Barat')
                                 ->required(),
+                            TextInput::make('city')
+                                ->label('Kota / Kabupaten')
+                                ->required(),
+                            TextInput::make('district')
+                                ->label('Kecamatan')
+                                ->maxLength(120),
+                            TextInput::make('village')
+                                ->label('Kelurahan / Desa')
+                                ->maxLength(120),
+                            TextInput::make('postal_code')
+                                ->label('Kode Pos')
+                                ->maxLength(10),
                             CheckboxList::make('level_flags')
                                 ->label('Jenjang yang Dibina')
                                 ->options([
