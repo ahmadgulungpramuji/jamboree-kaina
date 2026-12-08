@@ -1,5 +1,19 @@
 <div class="space-y-6">
-    @if ($registration->teams->isEmpty())
+    @if ($stepLocks['roster'] ?? false)
+        <x-ui.empty-state
+            title="Tahap 2 Terkunci"
+            description="Lengkapi dan simpan Formulir Konfirmasi Keikutsertaan (LOI) pada Tahap 1 terlebih dahulu untuk membuka pengisian roster tim."
+        >
+            <x-slot:icon>
+                <svg class="h-5 w-5 text-ink-subtle" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                </svg>
+            </x-slot:icon>
+            <button wire:click="setTab('loi')" type="button" class="btn-primary text-xs px-5">
+                Kembali ke Tahap 1 (LOI)
+            </button>
+        </x-ui.empty-state>
+    @elseif ($registration->teams->isEmpty())
         <x-ui.empty-state
             title="Belum Ada Tim Terdaftar"
             description="Pilih kategori tim pada Tahap 1 (Konfirmasi LOI) terlebih dahulu sebelum mengisi susunan pemain dan ofisial."
@@ -119,13 +133,19 @@
                         <p class="text-xs text-ink-muted">Nomor punggung tidak boleh ganda dalam satu tim.</p>
                     </div>
                     @if ($isDraft)
-                        <button
-                            type="button"
-                            @click="window.dispatchEvent(new CustomEvent('open-sheet', { detail: 'add-player' }))"
-                            class="btn-primary text-xs px-4 w-full sm:w-auto"
-                        >
-                            + Tambah Pemain
-                        </button>
+                        @if ($playerCount >= $maxPlayers)
+                            <span class="inline-flex items-center gap-1.5 rounded-xl bg-surface-muted border border-line px-3.5 py-2 text-xs font-semibold text-ink-muted">
+                                Roster Penuh ({{ $playerCount }}/{{ $maxPlayers }})
+                            </span>
+                        @else
+                            <button
+                                type="button"
+                                @click="window.dispatchEvent(new CustomEvent('open-sheet', { detail: 'add-player' }))"
+                                class="btn-primary text-xs px-4 w-full sm:w-auto"
+                            >
+                                + Tambah Pemain
+                            </button>
+                        @endif
                     @endif
                 </div>
 

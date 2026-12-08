@@ -33,6 +33,12 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?string $manager_name
  * @property ?string $manager_phone
  * @property ?string $manager_email
+ * @property ?string $principal_name
+ * @property ?string $principal_nip
+ * @property ?int $estimated_players_sd
+ * @property ?int $estimated_players_smp
+ * @property ?int $estimated_players_sma
+ * @property ?int $total_delegation
  * @property ?string $notes
  * @property Tournament $tournament
  * @property School $school
@@ -59,6 +65,12 @@ class Registration extends Model
         'manager_name',
         'manager_phone',
         'manager_email',
+        'principal_name',
+        'principal_nip',
+        'estimated_players_sd',
+        'estimated_players_smp',
+        'estimated_players_sma',
+        'total_delegation',
         'notes',
     ];
 

@@ -1,3 +1,11 @@
+@php
+    $displaySchoolName = str_starts_with((string) $school->name, 'Sekolah Belum Diisi')
+        ? 'Lengkapi Data Sekolah'
+        : $school->name;
+    $displaySchoolCity = ($school->city === '-' || str_starts_with((string) $school->name, 'Sekolah Belum Diisi'))
+        ? 'Kota belum diisi'
+        : $school->city;
+@endphp
 <div class="min-h-dvh flex flex-col pb-28 sm:pb-16">
     {{-- Global Livewire Top Progress Indicator --}}
     <div wire:loading.delay.shortest class="fixed top-0 inset-x-0 z-50 h-0.5 bg-accent/25 overflow-hidden">
@@ -8,7 +16,7 @@
     <header class="sticky top-0 z-40 glass-chrome border-b border-line pt-[env(safe-area-inset-top,0px)] no-print">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
             <a href="{{ route('home') }}" class="pressable inline-flex items-center min-w-0 rounded-xl">
-                <x-ui.brand-mark title="Portal Pendaftar" :subtitle="$school->name" />
+                <x-ui.brand-mark title="Portal Pendaftar" :subtitle="$displaySchoolName" />
             </a>
 
             <div class="flex items-center gap-2 sm:gap-3">
@@ -70,9 +78,9 @@
                         <x-ui.badge :tone="$regTone" :dot="true">{{ $registration->status->label() }}</x-ui.badge>
                         <x-ui.badge tone="neutral">{{ $registration->entry_path->label() }}</x-ui.badge>
                     </div>
-                    <h1 class="section-heading text-2xl sm:text-3xl font-extrabold text-ink">{{ $school->name }}</h1>
+                    <h1 class="section-heading text-2xl sm:text-3xl font-extrabold text-ink">{{ $displaySchoolName }}</h1>
                     <p class="text-xs sm:text-sm text-ink-muted">
-                        {{ $school->city ?? 'Jawa Barat' }} &middot; Jenjang: {{ !empty($school->level_flags) ? strtoupper(implode('/', $school->level_flags)) : 'Umum' }}
+                        {{ $displaySchoolCity }} &middot; Jenjang: {{ !empty($school->level_flags) ? strtoupper(implode('/', $school->level_flags)) : 'Belum dipilih' }}
                     </p>
                 </div>
 
@@ -122,7 +130,7 @@
                             'key' => 'summary',
                             'step' => 'Tahap 4',
                             'title' => 'Ringkasan & Biaya',
-                            'meta' => 'Rp ' . number_format($pricing['final_total'] + $savedServicesTotal, 0, ',', '.'),
+                            'meta' => 'Rp ' . number_format($pricing['final_total'], 0, ',', '.'),
                             'done' => $completionStats['payment_done'],
                         ],
                     ];
@@ -131,11 +139,12 @@
                 @foreach ($tabs as $tab)
                     @php
                         $isActive = $activeTab === $tab['key'];
+                        $isLocked = $stepLocks[$tab['key']] ?? false;
                     @endphp
                     <button
                         wire:click="setTab('{{ $tab['key'] }}')"
                         type="button"
-                        class="pressable flex flex-col items-start p-3.5 rounded-2xl border text-left transition {{ $isActive ? 'border-accent bg-accent-soft' : 'border-line bg-surface-muted/40 hover:bg-surface-muted/80' }}"
+                        class="pressable flex flex-col items-start p-3.5 rounded-2xl border text-left transition {{ $isActive ? 'border-accent bg-accent-soft' : ($isLocked ? 'border-line bg-surface-muted/25 opacity-80 hover:opacity-100 hover:bg-surface-muted/50' : 'border-line bg-surface-muted/40 hover:bg-surface-muted/80') }}"
                     >
                         <div class="flex items-center justify-between w-full gap-2">
                             <span class="text-[11px] font-bold uppercase tracking-wider {{ $isActive ? 'text-accent' : 'text-ink-subtle' }}">{{ $tab['step'] }}</span>
@@ -145,10 +154,16 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                                     </svg>
                                 </span>
+                            @elseif ($isLocked)
+                                <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-surface-muted border border-line text-ink-subtle" aria-label="Terkunci" title="Selesaikan tahap sebelumnya terlebih dahulu">
+                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                    </svg>
+                                </span>
                             @endif
                         </div>
                         <span class="text-sm font-bold text-ink mt-1">{{ $tab['title'] }}</span>
-                        <span class="text-xs text-ink-muted mt-0.5 tabular-nums">{{ $tab['meta'] }}</span>
+                        <span class="text-xs text-ink-muted mt-0.5 tabular-nums">{{ $isLocked ? 'Terkunci' : $tab['meta'] }}</span>
                     </button>
                 @endforeach
             </nav>
@@ -180,15 +195,23 @@
             ] as $dock)
                 @php
                     $isDockActive = $activeTab === $dock['key'];
+                    $isDockLocked = $stepLocks[$dock['key']] ?? false;
                 @endphp
                 <button
                     wire:click="setTab('{{ $dock['key'] }}')"
                     type="button"
-                    class="pressable flex flex-col items-center justify-center gap-1 rounded-xl {{ $isDockActive ? 'text-accent' : 'text-ink-muted' }}"
+                    class="pressable relative flex flex-col items-center justify-center gap-1 rounded-xl {{ $isDockActive ? 'text-accent' : ($isDockLocked ? 'text-ink-subtle opacity-75' : 'text-ink-muted') }}"
                 >
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="{{ $isDockActive ? '2.2' : '1.7' }}" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $dock['icon'] }}" />
                     </svg>
+                    @if ($isDockLocked)
+                        <span class="absolute top-1.5 right-4 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface border border-line text-ink-subtle" aria-hidden="true">
+                            <svg class="w-2 h-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                            </svg>
+                        </span>
+                    @endif
                     <span class="text-[11px] font-bold">{{ $dock['label'] }}</span>
                 </button>
             @endforeach

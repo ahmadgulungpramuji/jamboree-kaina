@@ -7,6 +7,7 @@ namespace App\Livewire\Portal;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
+use App\Enums\DiscountStatus;
 use App\Enums\DocumentType;
 use App\Enums\EntryPath;
 use App\Enums\InvoiceStatus;
@@ -18,6 +19,7 @@ use App\Enums\TeamStatus;
 use App\Enums\TournamentStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Category;
+use App\Models\DiscountRule;
 use App\Models\Document;
 use App\Models\Official;
 use App\Models\Player;
@@ -29,6 +31,7 @@ use App\Models\Tournament;
 use App\Models\User;
 use App\Services\PricingService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -53,9 +56,29 @@ class Dashboard extends Component
 
     public string $docFilter = 'all';
 
-    // LOI Form Fields
+    // LOI Form Fields (Formulir 6.1)
+    public string $school_name = '';
+
+    public string $school_address = '';
+
+    public string $school_city = '';
+
+    public string $school_province = 'Jawa Barat';
+
+    public string $principal_name = '';
+
+    public ?string $principal_nip = null;
+
     /** @var array<int> */
     public array $selectedCategories = [];
+
+    public ?int $estimated_players_sd = null;
+
+    public ?int $estimated_players_smp = null;
+
+    public ?int $estimated_players_sma = null;
+
+    public ?int $total_delegation = null;
 
     public string $manager_name = '';
 
@@ -127,8 +150,17 @@ class Dashboard extends Component
 
         $attributes = $user->getAttributes();
         $schoolId = $attributes['school_id'] ?? null;
+        $userPhone = $attributes['phone'] ?? null;
         if (! $schoolId) {
-            $school = School::query()->first() ?? School::factory()->create();
+            $school = School::query()->create([
+                'name' => 'Sekolah Belum Diisi (#'.$user->id.')',
+                'city' => '-',
+                'province' => 'Jawa Barat',
+                'region_group' => 'Umum',
+                'contact_name' => $user->name,
+                'phone' => $userPhone,
+                'email' => $user->email,
+            ]);
             $user->update(['school_id' => $school->id]);
             $user->refresh();
         }
@@ -148,14 +180,27 @@ class Dashboard extends Component
             ],
             [
                 'status' => RegistrationStatus::DRAFT,
-                'entry_path' => EntryPath::INVITED,
+                'entry_path' => EntryPath::OPEN,
                 'manager_name' => $user->name,
                 'manager_phone' => $user->phone ?? '',
                 'manager_email' => $user->email,
             ]
         );
 
+        $school = $registration->school;
+        $isPlaceholderSchool = str_starts_with((string) $school->name, 'Sekolah Belum Diisi');
+
         $this->registrationId = $registration->id;
+        $this->school_name = $isPlaceholderSchool ? '' : (string) $school->name;
+        $this->school_address = (string) ($school->address ?? '');
+        $this->school_city = ($school->city === '-' || $isPlaceholderSchool) ? '' : (string) $school->city;
+        $this->school_province = (string) ($school->province ?: 'Jawa Barat');
+        $this->principal_name = (string) ($registration->principal_name ?? '');
+        $this->principal_nip = $registration->principal_nip;
+        $this->estimated_players_sd = $registration->estimated_players_sd;
+        $this->estimated_players_smp = $registration->estimated_players_smp;
+        $this->estimated_players_sma = $registration->estimated_players_sma;
+        $this->total_delegation = $registration->total_delegation;
         $this->manager_name = (string) ($registration->manager_name ?? $user->name);
         $this->manager_phone = (string) ($registration->manager_phone ?? $user->phone ?? '');
         $this->manager_email = (string) ($registration->manager_email ?? $user->email);
@@ -172,9 +217,16 @@ class Dashboard extends Component
             $this->selectedTeamId = $firstTeam->id;
         }
 
-        // Auto choose tab if LOI already submitted
-        if ($registration->status !== RegistrationStatus::DRAFT) {
+        // Auto choose initial tab based on sequential progress
+        $steps = $this->computeStepStates($registration->load(['teams.documents', 'teams.players.documents', 'documents', 'latestInvoice']));
+        if (! $steps['loi_done']) {
+            $this->activeTab = 'loi';
+        } elseif (! $steps['roster_done']) {
             $this->activeTab = 'roster';
+        } elseif (! $steps['docs_done']) {
+            $this->activeTab = 'documents';
+        } else {
+            $this->activeTab = 'summary';
         }
     }
 
@@ -201,6 +253,12 @@ class Dashboard extends Component
         $this->docFilter = $filter;
     }
 
+    public function toggleService(int $packageId): void
+    {
+        $current = (int) ($this->selectedServices[$packageId] ?? 0);
+        $this->selectedServices[$packageId] = $current > 0 ? 0 : 1;
+    }
+
     public function incrementService(int $packageId): void
     {
         $current = max(0, (int) ($this->selectedServices[$packageId] ?? 0));
@@ -216,35 +274,92 @@ class Dashboard extends Component
     public function submitLoiAction(SubmitLoi $submitLoi): void
     {
         $this->validate([
+            'school_name' => 'required|string|max:255',
+            'school_address' => 'required|string|max:500',
+            'school_city' => 'required|string|max:120',
+            'school_province' => 'required|string|max:120',
+            'principal_name' => 'required|string|max:255',
+            'principal_nip' => 'nullable|string|max:60',
             'manager_name' => 'required|string|max:255',
             'manager_phone' => 'required|string|max:50',
             'manager_email' => 'required|email|max:255',
             'selectedCategories' => 'required|array|min:1',
+            'estimated_players_sd' => 'nullable|integer|min:0|max:99',
+            'estimated_players_smp' => 'nullable|integer|min:0|max:99',
+            'estimated_players_sma' => 'nullable|integer|min:0|max:99',
+            'total_delegation' => 'nullable|integer|min:0|max:500',
             'notes' => 'nullable|string|max:1000',
         ], [
-            'manager_name.required' => 'Nama manajer/penanggung jawab wajib diisi.',
-            'manager_phone.required' => 'Nomor kontak telepon/WhatsApp manajer wajib diisi.',
-            'manager_email.required' => 'Email resmi manajer wajib diisi.',
-            'selectedCategories.required' => 'Pilih minimal satu kategori yang akan diikuti.',
-            'selectedCategories.min' => 'Pilih minimal satu kategori yang akan diikuti.',
+            'school_name.required' => 'Nama Sekolah / Yayasan wajib diisi.',
+            'school_address.required' => 'Alamat lengkap sekolah wajib diisi.',
+            'school_city.required' => 'Kota / Kabupaten wajib diisi.',
+            'school_province.required' => 'Provinsi wajib diisi.',
+            'principal_name.required' => 'Nama Kepala Sekolah wajib diisi.',
+            'manager_name.required' => 'Nama manajer/PIC tim wajib diisi.',
+            'manager_phone.required' => 'Nomor WhatsApp aktif wajib diisi.',
+            'manager_email.required' => 'Email aktif wajib diisi.',
+            'selectedCategories.required' => 'Pilih minimal satu kategori tim yang akan diikuti.',
+            'selectedCategories.min' => 'Pilih minimal satu kategori tim yang akan diikuti.',
         ]);
 
         $registration = $this->getRegistration();
+
+        $duplicateSchool = School::withoutGlobalScopes()
+            ->where('id', '!=', $registration->school_id)
+            ->where('name', trim($this->school_name))
+            ->where('city', trim($this->school_city))
+            ->exists();
+
+        if ($duplicateSchool) {
+            $this->addError('school_name', 'Sekolah dengan nama dan kota ini sudah terdaftar oleh akun lain.');
+            $this->dispatch('toast', type: 'error', message: 'Sekolah dengan nama dan kota ini sudah terdaftar.');
+
+            return;
+        }
+
+        $levelFlags = Category::query()
+            ->whereIn('id', $this->selectedCategories)
+            ->get()
+            ->map(fn (Category $c): string => $c->level->value)
+            ->unique()
+            ->values()
+            ->all();
+
+        $computedPlayers = (int) ($this->estimated_players_sd ?? 0)
+            + (int) ($this->estimated_players_smp ?? 0)
+            + (int) ($this->estimated_players_sma ?? 0);
+
+        $delegation = $this->total_delegation !== null && $this->total_delegation > 0
+            ? $this->total_delegation
+            : ($computedPlayers > 0 ? $computedPlayers : null);
 
         try {
             $submitLoi->execute(
                 $registration,
                 $this->selectedCategories,
                 [
-                    'manager_name' => $this->manager_name,
-                    'manager_phone' => $this->manager_phone,
-                    'manager_email' => $this->manager_email,
+                    'manager_name' => trim($this->manager_name),
+                    'manager_phone' => trim($this->manager_phone),
+                    'manager_email' => trim($this->manager_email),
+                    'principal_name' => trim($this->principal_name),
+                    'principal_nip' => $this->principal_nip ? trim($this->principal_nip) : null,
+                    'estimated_players_sd' => $this->estimated_players_sd,
+                    'estimated_players_smp' => $this->estimated_players_smp,
+                    'estimated_players_sma' => $this->estimated_players_sma,
+                    'total_delegation' => $delegation,
                     'notes' => $this->notes,
                 ],
-                $this->selectedServices
+                $this->selectedServices,
+                [
+                    'name' => trim($this->school_name),
+                    'address' => trim($this->school_address),
+                    'city' => trim($this->school_city),
+                    'province' => trim($this->school_province),
+                    'level_flags' => $levelFlags,
+                ]
             );
 
-            $msg = 'Letter of Intent (LOI) dan pilihan tim berhasil disimpan!';
+            $msg = 'Formulir Konfirmasi (LOI) berhasil disimpan!';
             session()->flash('success', $msg);
             $this->dispatch('toast', type: 'success', message: $msg);
 
@@ -261,6 +376,10 @@ class Dashboard extends Component
 
     public function addPlayer(): void
     {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
         if (! $this->selectedTeamId) {
             $msg = 'Pilih tim terlebih dahulu.';
             session()->flash('error', $msg);
@@ -269,7 +388,7 @@ class Dashboard extends Component
             return;
         }
 
-        $team = Team::query()->find($this->selectedTeamId);
+        $team = Team::query()->with('category')->find($this->selectedTeamId);
         if (! $team || $team->registration_id !== $this->registrationId) {
             $msg = 'Tim tidak valid.';
             session()->flash('error', $msg);
@@ -281,6 +400,15 @@ class Dashboard extends Component
         if ($team->status !== TeamStatus::DRAFT) {
             $msg = 'Susunan pemain tim ini sudah dikunci.';
             session()->flash('error', $msg);
+            $this->dispatch('toast', type: 'error', message: $msg);
+
+            return;
+        }
+
+        $maxPlayers = $team->category->max_players;
+        if ($team->players()->count() >= $maxPlayers) {
+            $msg = "Jumlah pemain sudah mencapai batas maksimal ({$maxPlayers} pemain) untuk kategori ini.";
+            $this->addError('players', $msg);
             $this->dispatch('toast', type: 'error', message: $msg);
 
             return;
@@ -343,6 +471,10 @@ class Dashboard extends Component
 
     public function deletePlayer(int $playerId): void
     {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
         $player = Player::query()->find($playerId);
         if (! $player || $player->team->registration_id !== $this->registrationId) {
             return;
@@ -356,6 +488,10 @@ class Dashboard extends Component
 
     public function addOfficial(): void
     {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
         if (! $this->selectedTeamId) {
             $msg = 'Pilih tim terlebih dahulu.';
             session()->flash('error', $msg);
@@ -401,6 +537,10 @@ class Dashboard extends Component
 
     public function deleteOfficial(int $officialId): void
     {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
         $official = Official::query()->find($officialId);
         if (! $official || $official->team->registration_id !== $this->registrationId) {
             return;
@@ -414,6 +554,10 @@ class Dashboard extends Component
 
     public function submitRosterAction(SubmitRoster $submitRoster, int $teamId): void
     {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
         $team = Team::query()->find($teamId);
         if (! $team || $team->registration_id !== $this->registrationId) {
             $msg = 'Tim tidak valid.';
@@ -436,6 +580,10 @@ class Dashboard extends Component
 
     public function uploadDocumentAction(UploadPrivateDocument $uploader): void
     {
+        if (! $this->ensureStepUnlocked('documents')) {
+            return;
+        }
+
         $this->validate([
             'uploadFile' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
             'uploadDocType' => 'required|string',
@@ -481,6 +629,10 @@ class Dashboard extends Component
 
     public function deleteDocumentAction(int $documentId): void
     {
+        if (! $this->ensureStepUnlocked('documents')) {
+            return;
+        }
+
         $document = Document::query()->find($documentId);
         if (! $document) {
             return;
@@ -500,6 +652,10 @@ class Dashboard extends Component
 
     public function uploadPaymentProofAction(): void
     {
+        if (! $this->ensureStepUnlocked('summary')) {
+            return;
+        }
+
         $registration = $this->getRegistration();
         $invoice = $registration->latestInvoice;
 
@@ -552,6 +708,20 @@ class Dashboard extends Component
     {
         $registration = $this->getRegistration();
         $categories = Category::query()->where('tournament_id', $this->tournamentId)->get();
+        $discountRules = DiscountRule::query()
+            ->where('tournament_id', $this->tournamentId)
+            ->where('status', DiscountStatus::ACTIVE)
+            ->orderByDesc('priority')
+            ->get(['min_teams', 'applies_to', 'type', 'value', 'stackable'])
+            ->map(fn (DiscountRule $rule): array => [
+                'min_teams' => (int) $rule->min_teams,
+                'applies_to' => $rule->applies_to->value,
+                'type' => $rule->type->value,
+                'value' => (int) $rule->value,
+                'stackable' => (bool) $rule->stackable,
+            ])
+            ->values()
+            ->all();
         $servicePackages = ServicePackage::query()->where('is_active', true)->get();
         $packagePrices = $servicePackages->keyBy('id');
 
@@ -588,14 +758,7 @@ class Dashboard extends Component
         }
 
         // Collect all documents once (relations already eager loaded)
-        $allDocs = collect();
-        $allDocs = $allDocs->merge($registration->documents);
-        foreach ($registration->teams as $tm) {
-            $allDocs = $allDocs->merge($tm->documents);
-            foreach ($tm->players as $pl) {
-                $allDocs = $allDocs->merge($pl->documents);
-            }
-        }
+        $allDocs = $this->collectAllDocuments($registration);
 
         $filteredDocs = match ($this->docFilter) {
             'pending' => $allDocs->filter(fn (Document $d): bool => $d->status === VerificationStatus::PENDING),
@@ -608,19 +771,14 @@ class Dashboard extends Component
             ? $registration->teams->firstWhere('id', $this->selectedTeamId)
             : $registration->teams->first();
 
-        $loiDone = $registration->status !== RegistrationStatus::DRAFT && $registration->teams->isNotEmpty();
-        $rosterDone = $registration->teams->isNotEmpty()
-            && $registration->teams->every(fn (Team $t): bool => $t->status !== TeamStatus::DRAFT);
-        $docsDone = $allDocs->isNotEmpty();
-        $paymentDone = $registration->latestInvoice?->status === InvoiceStatus::PAID;
-
-        $completedSteps = (int) $loiDone + (int) $rosterDone + (int) $docsDone + (int) $paymentDone;
+        $steps = $this->computeStepStates($registration, $allDocs);
 
         return view('portal.dashboard', [
             'registration' => $registration,
             'tournament' => $registration->tournament,
             'school' => $registration->school,
             'categories' => $categories,
+            'discountRules' => $discountRules,
             'servicePackages' => $servicePackages,
             'pricing' => $pricing,
             'livePricing' => $livePricing,
@@ -629,16 +787,102 @@ class Dashboard extends Component
             'selectedTeam' => $selectedTeam,
             'allDocs' => $allDocs,
             'filteredDocs' => $filteredDocs->values(),
+            'stepLocks' => [
+                'loi' => false,
+                'roster' => $steps['roster_locked'],
+                'documents' => $steps['documents_locked'],
+                'summary' => $steps['summary_locked'],
+            ],
             'completionStats' => [
-                'completed' => $completedSteps,
+                'completed' => $steps['completed'],
                 'total' => 4,
-                'percent' => (int) round(($completedSteps / 4) * 100),
-                'loi_done' => $loiDone,
-                'roster_done' => $rosterDone,
-                'docs_done' => $docsDone,
-                'payment_done' => $paymentDone,
+                'percent' => (int) round(($steps['completed'] / 4) * 100),
+                'loi_done' => $steps['loi_done'],
+                'roster_done' => $steps['roster_done'],
+                'docs_done' => $steps['docs_done'],
+                'payment_done' => $steps['payment_done'],
             ],
         ]);
+    }
+
+    /**
+     * @return Collection<int, Document>
+     */
+    private function collectAllDocuments(Registration $registration): Collection
+    {
+        /** @var Collection<int, Document> $allDocs */
+        $allDocs = collect();
+        $allDocs = $allDocs->merge($registration->documents);
+        foreach ($registration->teams as $tm) {
+            $allDocs = $allDocs->merge($tm->documents);
+            foreach ($tm->players as $pl) {
+                $allDocs = $allDocs->merge($pl->documents);
+            }
+        }
+
+        return $allDocs;
+    }
+
+    /**
+     * @param  Collection<int, Document>|null  $allDocs
+     * @return array{
+     *     loi_done: bool,
+     *     roster_done: bool,
+     *     docs_done: bool,
+     *     payment_done: bool,
+     *     roster_locked: bool,
+     *     documents_locked: bool,
+     *     summary_locked: bool,
+     *     completed: int,
+     * }
+     */
+    private function computeStepStates(Registration $registration, ?Collection $allDocs = null): array
+    {
+        $allDocs ??= $this->collectAllDocuments($registration);
+
+        $loiDone = $registration->status !== RegistrationStatus::DRAFT && $registration->teams->isNotEmpty();
+        $rosterDone = $loiDone
+            && $registration->teams->every(fn (Team $t): bool => $t->status !== TeamStatus::DRAFT);
+        $docsDone = $rosterDone && $allDocs->isNotEmpty();
+        $paymentDone = $docsDone && $registration->latestInvoice?->status === InvoiceStatus::PAID;
+
+        return [
+            'loi_done' => $loiDone,
+            'roster_done' => $rosterDone,
+            'docs_done' => $docsDone,
+            'payment_done' => $paymentDone,
+            'roster_locked' => ! $loiDone,
+            'documents_locked' => ! $rosterDone,
+            'summary_locked' => ! $docsDone,
+            'completed' => (int) $loiDone + (int) $rosterDone + (int) $docsDone + (int) $paymentDone,
+        ];
+    }
+
+    private function ensureStepUnlocked(string $step): bool
+    {
+        $steps = $this->computeStepStates($this->getRegistration());
+
+        $isLocked = match ($step) {
+            'roster' => $steps['roster_locked'],
+            'documents' => $steps['documents_locked'],
+            'summary' => $steps['summary_locked'],
+            default => false,
+        };
+
+        if (! $isLocked) {
+            return true;
+        }
+
+        $msg = match ($step) {
+            'roster' => 'Selesaikan dan simpan Tahap 1 (Konfirmasi LOI) terlebih dahulu sebelum mengisi roster.',
+            'documents' => 'Kunci semua susunan pemain di Tahap 2 (Roster Tim) terlebih dahulu sebelum mengunggah berkas.',
+            default => 'Unggah berkas keabsahan di Tahap 3 terlebih dahulu sebelum mengakses ringkasan & pembayaran.',
+        };
+
+        session()->flash('error', $msg);
+        $this->dispatch('toast', type: 'error', message: $msg);
+
+        return false;
     }
 
     private function getRegistration(): Registration

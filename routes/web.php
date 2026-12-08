@@ -8,6 +8,7 @@ use App\Http\Controllers\Public\DocumentDownloadController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\InvitationController;
 use App\Http\Controllers\Public\InvoiceDownloadController;
+use App\Http\Controllers\Public\LoiDownloadController;
 use App\Http\Controllers\Public\RosterDownloadController;
 use App\Http\Controllers\Public\TournamentScheduleController;
 use App\Http\Middleware\EnsureRegistrant;
@@ -36,6 +37,7 @@ Route::get('/portal', Dashboard::class)
 Route::middleware(['auth:admin,web', 'throttle:60,1'])->group(function () {
     Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');
     Route::get('/invoice/{invoice}/pdf', [InvoiceDownloadController::class, 'downloadPdf'])->name('invoices.pdf');
+    Route::get('/pendaftaran/{registration}/loi-pdf', [LoiDownloadController::class, 'downloadPdf'])->name('registrations.loi_pdf');
     Route::get('/tim/{team}/roster-pdf', [RosterDownloadController::class, 'downloadPdf'])->name('teams.roster_pdf');
 });
 

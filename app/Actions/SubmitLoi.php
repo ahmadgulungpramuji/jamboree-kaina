@@ -16,14 +16,27 @@ class SubmitLoi
      * Submit Letter of Intent (LOI) and lock category selection.
      *
      * @param  array<int>  $categoryIds
-     * @param  array{manager_name: string, manager_phone: string, manager_email: string, notes?: string|null}  $managerData
+     * @param  array{
+     *     manager_name: string,
+     *     manager_phone: string,
+     *     manager_email: string,
+     *     notes?: string|null,
+     *     principal_name?: string|null,
+     *     principal_nip?: string|null,
+     *     estimated_players_sd?: int|null,
+     *     estimated_players_smp?: int|null,
+     *     estimated_players_sma?: int|null,
+     *     total_delegation?: int|null,
+     * }  $managerData
      * @param  array<int, int>  $services  [service_package_id => quantity]
+     * @param  array{name?: string, address?: string|null, city?: string, province?: string, level_flags?: array<int, string>}  $schoolData
      */
     public function execute(
         Registration $registration,
         array $categoryIds,
         array $managerData,
-        array $services = []
+        array $services = [],
+        array $schoolData = []
     ): Registration {
         $tournament = $registration->tournament;
 
@@ -40,14 +53,35 @@ class SubmitLoi
             ]);
         }
 
-        // Update manager contact information
+        if (! empty($schoolData)) {
+            $schoolUpdate = array_filter([
+                'name' => $schoolData['name'] ?? null,
+                'address' => $schoolData['address'] ?? null,
+                'city' => $schoolData['city'] ?? null,
+                'province' => $schoolData['province'] ?? null,
+                'level_flags' => $schoolData['level_flags'] ?? null,
+                'contact_name' => $managerData['manager_name'],
+                'phone' => $managerData['manager_phone'],
+                'email' => $managerData['manager_email'],
+            ], static fn (mixed $v): bool => $v !== null);
+
+            $registration->school->update($schoolUpdate);
+        }
+
+        // Update registration & LOI data
         $registration->update([
             'manager_name' => $managerData['manager_name'],
             'manager_phone' => $managerData['manager_phone'],
             'manager_email' => $managerData['manager_email'],
+            'principal_name' => $managerData['principal_name'] ?? $registration->principal_name,
+            'principal_nip' => $managerData['principal_nip'] ?? $registration->principal_nip,
+            'estimated_players_sd' => $managerData['estimated_players_sd'] ?? $registration->estimated_players_sd,
+            'estimated_players_smp' => $managerData['estimated_players_smp'] ?? $registration->estimated_players_smp,
+            'estimated_players_sma' => $managerData['estimated_players_sma'] ?? $registration->estimated_players_sma,
+            'total_delegation' => $managerData['total_delegation'] ?? $registration->total_delegation,
             'notes' => $managerData['notes'] ?? null,
             'status' => RegistrationStatus::LOI_SUBMITTED,
-            'loi_submitted_at' => now(),
+            'loi_submitted_at' => $registration->loi_submitted_at ?? now(),
         ]);
 
         // Sync teams

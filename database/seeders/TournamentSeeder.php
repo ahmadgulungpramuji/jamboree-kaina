@@ -64,7 +64,7 @@ class TournamentSeeder extends Seeder
                         'gender' => $gender,
                     ],
                     [
-                        'fee' => 0, // Configurable by admin in Filament
+                        'fee' => 500000, // Default Rp 500.000, configurable by admin in Filament
                         'quota' => 16,
                         'waitlist_enabled' => true,
                         'waitlist_promotion' => WaitlistPromotion::MANUAL,

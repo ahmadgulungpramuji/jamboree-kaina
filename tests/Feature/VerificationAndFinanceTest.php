@@ -13,6 +13,7 @@ use App\Enums\EducationLevel;
 use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\RegistrationStatus;
 use App\Enums\TeamStatus;
 use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
@@ -203,6 +204,17 @@ test('user can download invoice and roster pdf', function () {
     $registration = Registration::factory()->create([
         'school_id' => $school->id,
         'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+    ]);
+
+    $team = Team::factory()->create([
+        'registration_id' => $registration->id,
+        'status' => TeamStatus::ROSTER_SUBMITTED,
+    ]);
+
+    Document::factory()->create([
+        'documentable_type' => Team::class,
+        'documentable_id' => $team->id,
     ]);
 
     $invoice = Invoice::factory()->create([
@@ -246,6 +258,17 @@ test('registrant can upload payment proof through livewire portal', function () 
     $registration = Registration::factory()->create([
         'school_id' => $school->id,
         'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+    ]);
+
+    $team = Team::factory()->create([
+        'registration_id' => $registration->id,
+        'status' => TeamStatus::ROSTER_SUBMITTED,
+    ]);
+
+    Document::factory()->create([
+        'documentable_type' => Team::class,
+        'documentable_id' => $team->id,
     ]);
 
     $invoice = Invoice::factory()->create([

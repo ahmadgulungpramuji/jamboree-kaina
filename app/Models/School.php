@@ -17,6 +17,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 /**
  * @property int $id
  * @property string $name
+ * @property ?string $address
  * @property ?array<int, string> $level_flags
  * @property string $city
  * @property ?string $regency
@@ -38,6 +39,7 @@ class School extends Model
      */
     protected $fillable = [
         'name',
+        'address',
         'level_flags',
         'city',
         'regency',

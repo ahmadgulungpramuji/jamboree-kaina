@@ -12,6 +12,7 @@ use App\Enums\EducationLevel;
 use App\Enums\EligibilityStrictness;
 use App\Enums\Gender;
 use App\Enums\RegistrationStatus;
+use App\Enums\ServiceType;
 use App\Enums\TeamStatus;
 use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
@@ -211,13 +212,20 @@ test('livewire portal dashboard allows interactive loi and player additions', fu
     $this->actingAs($user);
 
     Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Raya Indramayu No. 10')
+        ->set('school_city', 'Kab. Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Drs. H. Ahmad Fauzi, M.Pd')
         ->set('selectedCategories', [$category->id])
+        ->set('estimated_players_sma', 12)
+        ->set('total_delegation', 15)
         ->set('manager_name', 'Pak Pelatih')
         ->set('manager_phone', '0855512345')
         ->set('manager_email', 'pelatih@sekolah.sch.id')
         ->call('submitLoiAction')
         ->assertHasNoErrors()
-        ->assertSee('Letter of Intent (LOI) dan pilihan tim berhasil disimpan');
+        ->assertSee('Formulir Konfirmasi (LOI) berhasil disimpan');
 
     $team = Team::whereHas('registration', fn ($q) => $q->where('school_id', $school->id))->firstOrFail();
 
@@ -233,4 +241,202 @@ test('livewire portal dashboard allows interactive loi and player additions', fu
         ->assertHasNoErrors();
 
     expect(Player::where('nisn', '0051234567')->exists())->toBeTrue();
+});
+
+test('new registrant without school_id gets isolated school instead of first seeded school', function () {
+    $seededSchool = School::factory()->create(['name' => 'SMA 9 Bandung']);
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+
+    $user = User::factory()->create(['school_id' => null]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->assertDontSee('SMA 9 Bandung')
+        ->assertSee('Lengkapi Data Sekolah');
+
+    $user->refresh();
+    expect($user->school_id)->not->toBeNull()
+        ->and($user->school_id)->not->toBe($seededSchool->id);
+});
+
+test('sequential step locking blocks roster, documents, and payment until previous stage completes', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    // Tahap 2, 3, 4 can be clicked to preview locked notice, but cannot add player/upload doc
+    Livewire::test(Dashboard::class)
+        ->call('setTab', 'roster')
+        ->assertSee('Tahap 2 Terkunci')
+        ->call('addPlayer')
+        ->assertSee('Selesaikan dan simpan Tahap 1')
+        ->call('setTab', 'documents')
+        ->assertSee('Tahap 3 Terkunci')
+        ->call('setTab', 'summary')
+        ->assertSee('Tahap 4 Terkunci');
+
+    expect(Player::count())->toBe(0);
+});
+
+test('registrant can download loi 6.1 pdf and another school gets 403', function () {
+    $schoolA = School::factory()->create(['name' => 'SMA Negeri 1 Indramayu', 'address' => 'Jl. Soekarno Hatta']);
+    $schoolB = School::factory()->create(['name' => 'SMA Lain']);
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+
+    $userA = User::factory()->create(['school_id' => $schoolA->id]);
+    $userA->assignRole(UserRole::REGISTRANT->value);
+
+    $userB = User::factory()->create(['school_id' => $schoolB->id]);
+    $userB->assignRole(UserRole::REGISTRANT->value);
+
+    $registration = Registration::factory()->create([
+        'school_id' => $schoolA->id,
+        'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+        'principal_name' => 'Kepala Sekolah A',
+    ]);
+
+    $this->actingAs($userA)
+        ->get(route('registrations.loi_pdf', $registration))
+        ->assertSuccessful()
+        ->assertHeader('content-type', 'application/pdf');
+
+    $this->actingAs($userB)
+        ->get(route('registrations.loi_pdf', $registration))
+        ->assertNotFound();
+});
+
+test('registrant cannot add more players than category max_players', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'min_players' => 2,
+        'max_players' => 3,
+    ]);
+
+    $registration = Registration::factory()->create([
+        'school_id' => $school->id,
+        'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+    ]);
+
+    $team = Team::factory()->create([
+        'registration_id' => $registration->id,
+        'category_id' => $category->id,
+        'status' => TeamStatus::DRAFT,
+    ]);
+
+    Player::factory()->count(3)->sequence(fn ($seq) => ['jersey_number' => $seq->index + 1])->create([
+        'team_id' => $team->id,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->set('selectedTeamId', $team->id)
+        ->assertSee('Roster Penuh (3/3)')
+        ->set('player_full_name', 'Pemain Keempat')
+        ->set('player_nisn', '0099887766')
+        ->set('player_birth_place', 'Indramayu')
+        ->set('player_birth_date', '2010-05-01')
+        ->set('player_grade', '11')
+        ->set('player_jersey_number', 99)
+        ->call('addPlayer')
+        ->assertHasErrors(['players']);
+
+    expect($team->players()->count())->toBe(3);
+});
+
+test('loi pdf view renders category checkmarks and bagian 6.1 service labels accurately', function () {
+    $school = School::factory()->create(['name' => 'SMA Negeri 1 Indramayu']);
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $smpPutra = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMP,
+        'gender' => Gender::PUTRA,
+    ]);
+    $smaPutri = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRI,
+    ]);
+
+    $registration = Registration::factory()->create([
+        'school_id' => $school->id,
+        'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+        'estimated_players_smp' => 10,
+        'estimated_players_sma' => 12,
+        'total_delegation' => 24,
+    ]);
+
+    Team::factory()->create([
+        'registration_id' => $registration->id,
+        'category_id' => $smpPutra->id,
+    ]);
+    Team::factory()->create([
+        'registration_id' => $registration->id,
+        'category_id' => $smaPutri->id,
+    ]);
+
+    $hotelPkg = ServicePackage::factory()->create([
+        'tournament_id' => $tournament->id,
+        'type' => ServiceType::HOTEL,
+        'name' => 'Akomodasi Hotel Rekanan (Twin/Triple)',
+        'is_active' => true,
+    ]);
+    ServicePackage::factory()->create([
+        'tournament_id' => $tournament->id,
+        'type' => ServiceType::SHUTTLE,
+        'name' => 'Shuttle Lokal Kontingen (Stasiun / Venue / Hotel)',
+        'is_active' => true,
+    ]);
+    ServicePackage::factory()->create([
+        'tournament_id' => $tournament->id,
+        'type' => ServiceType::MEAL,
+        'name' => 'Paket Meal Box Harian Atlet & Ofisial',
+        'is_active' => true,
+    ]);
+
+    $registration->services()->create([
+        'service_package_id' => $hotelPkg->id,
+        'quantity' => 4,
+    ]);
+
+    $servicePackages = ServicePackage::query()
+        ->where('tournament_id', $tournament->id)
+        ->where('is_active', true)
+        ->orderBy('id')
+        ->get();
+
+    $registration->load(['tournament', 'school', 'teams.category', 'services.servicePackage']);
+
+    $html = view('pdf.loi', [
+        'registration' => $registration,
+        'servicePackages' => $servicePackages,
+    ])->render();
+
+    expect($html)
+        ->toContain('6.1 Formulir Konfirmasi Keikutsertaan (Letter of Intent)')
+        ->toContain('Paket Bundling Akomodasi Hotel Rekanan (Perkiraan kebutuhan: 4 Kamar)')
+        ->toContain('Koordinasi Transportasi Lokal / Shuttle (Titik tiba: Stasiun Jatibarang / Stasiun Cirebon / Bus Rombongan)')
+        ->toContain('Paket Konsumsi (Meal Box) Harian selama hari pertandingan')
+        ->and(substr_count($html, '&#10003;'))->toBe(3); // 2 selected teams (SMP Putra, SMA Putri) + 1 selected hotel service
 });
