@@ -94,6 +94,14 @@ class Category extends Model
     }
 
     /**
+     * @return HasMany<Team, $this>
+     */
+    public function teams(): HasMany
+    {
+        return $this->hasMany(Team::class);
+    }
+
+    /**
      * @return HasMany<TournamentGroup, $this>
      */
     public function groups(): HasMany

@@ -29,7 +29,7 @@ class RegistrationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pendaftaran & Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Operasional';
 
     protected static ?string $navigationLabel = 'Pendaftaran Sekolah';
 
@@ -38,6 +38,20 @@ class RegistrationResource extends Resource
     protected static ?string $pluralModelLabel = 'Daftar Pendaftaran Sekolah';
 
     protected static ?int $navigationSort = 1;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = static::getModel()::query()
+            ->where('status', RegistrationStatus::LOI_SUBMITTED)
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'primary';
+    }
 
     public static function form(Schema $schema): Schema
     {

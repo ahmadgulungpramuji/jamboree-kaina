@@ -191,7 +191,7 @@ test('private document upload stores file in private disk with policy protection
         ->assertForbidden();
 
     // Super admin can download
-    $this->actingAs($admin)
+    $this->actingAs($admin, 'admin')
         ->get(route('documents.download', $document))
         ->assertSuccessful();
 });

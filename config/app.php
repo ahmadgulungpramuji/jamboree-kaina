@@ -124,6 +124,7 @@ return [
     ],
 
     'admin' => [
+        'path' => trim((string) env('ADMIN_PANEL_PATH', 'admin-jambore'), '/'),
         'default_name' => env('ADMIN_DEFAULT_NAME', 'Super Admin'),
         'default_email' => env('ADMIN_DEFAULT_EMAIL', 'admin@jamboreekaina.id'),
         'default_password' => env('ADMIN_DEFAULT_PASSWORD', 'password'),

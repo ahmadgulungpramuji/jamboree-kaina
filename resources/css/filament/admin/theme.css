@@ -1,0 +1,196 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/components/ui/admin-brand-logo.blade.php';
+
+:root {
+    --kaina-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --kaina-canvas: #f7f7f5;
+    --kaina-surface: #ffffff;
+    --kaina-surface-muted: #f0f0ec;
+    --kaina-line: rgba(17, 17, 19, 0.08);
+    --kaina-line-strong: rgba(17, 17, 19, 0.14);
+    --kaina-glass: rgba(247, 247, 245, 0.82);
+}
+
+.dark {
+    --kaina-canvas: #0b0b0d;
+    --kaina-surface: #141417;
+    --kaina-surface-muted: #1c1c21;
+    --kaina-line: rgba(255, 255, 255, 0.08);
+    --kaina-line-strong: rgba(255, 255, 255, 0.15);
+    --kaina-glass: rgba(11, 11, 13, 0.82);
+}
+
+/* Base Canvas & Mobile-Native Touch Baseline */
+html.fi {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.fi-body {
+    background-color: var(--kaina-canvas);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+/* Translucent Sticky Topbar */
+.fi-topbar {
+    background-color: var(--kaina-glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: none;
+    border-bottom: 1px solid var(--kaina-line);
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .fi-topbar {
+        background-color: var(--kaina-surface);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+
+/* Refined Sidebar Chrome */
+@media (min-width: 1024px) {
+    .fi-sidebar {
+        background-color: var(--kaina-surface);
+        border-inline-end: 1px solid var(--kaina-line);
+    }
+}
+
+.fi-sidebar-nav {
+    padding-inline: 1rem;
+    padding-block: 1.25rem;
+    gap: 1.25rem;
+}
+
+.fi-sidebar-group-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.fi-sidebar-item-btn {
+    border-radius: 12px;
+    padding-block: 0.5625rem;
+    padding-inline: 0.75rem;
+    transition: transform 120ms var(--kaina-ease-out), background-color 150ms ease, color 150ms ease;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background-color: var(--kaina-surface-muted);
+    font-weight: 600;
+}
+
+/* Page Headings & Tabular Numbers */
+.fi-header-heading {
+    letter-spacing: -0.025em;
+    font-weight: 800;
+}
+
+.fi-wi-stats-overview-stat-value,
+.fi-ta-cell,
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Hairline Surfaces for Sections, Tables, Stats & Modals */
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-tabs,
+.fi-in-tabs {
+    border-radius: 18px;
+    border: 1px solid var(--kaina-line);
+    --tw-ring-shadow: 0 0 #0000;
+    box-shadow: 0 1px 2px rgba(17, 17, 19, 0.03), 0 8px 24px -14px rgba(17, 17, 19, 0.08);
+}
+
+.dark .fi-section,
+.dark .fi-ta-ctn,
+.dark .fi-wi-stats-overview-stat,
+.dark .fi-fo-tabs,
+.dark .fi-in-tabs {
+    background-color: var(--kaina-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 24px -14px rgba(0, 0, 0, 0.55);
+}
+
+.fi-ta-header-ctn,
+.fi-ta-table thead tr {
+    background-color: var(--kaina-surface-muted);
+}
+
+.fi-modal-window {
+    border-radius: 20px;
+    border: 1px solid var(--kaina-line-strong);
+}
+
+/* Tactile Press Feedback on Interactive Controls */
+.fi-btn,
+.fi-icon-btn,
+.fi-tabs-item,
+.fi-pagination-item-btn {
+    touch-action: manipulation;
+    transition: transform 120ms var(--kaina-ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.fi-btn:active:not(:disabled),
+.fi-icon-btn:active:not(:disabled),
+.fi-sidebar-item-btn:active,
+.fi-tabs-item:active {
+    transform: scale(0.97);
+}
+
+/* Editorial Admin Login Card */
+.fi-simple-layout {
+    background-color: var(--kaina-canvas);
+}
+
+.fi-simple-main {
+    border-radius: 24px;
+    border: 1px solid var(--kaina-line-strong);
+    border-top: 3px solid var(--primary-600);
+    box-shadow: 0 20px 44px -20px rgba(17, 17, 19, 0.16);
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+.dark .fi-simple-main {
+    background-color: var(--kaina-surface);
+    box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.65);
+}
+
+.fi-simple-header-heading {
+    letter-spacing: -0.025em;
+    font-weight: 800;
+}
+
+/* Hover Gating for Touch Safety */
+@media (hover: hover) and (pointer: fine) {
+    .fi-wi-stats-overview-stat[href]:hover {
+        border-color: var(--kaina-line-strong);
+        transform: translateY(-1px);
+    }
+}
+
+.fi-wi-stats-overview-stat {
+    transition: transform 160ms var(--kaina-ease-out), border-color 160ms ease;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 120ms !important;
+    }
+
+    .fi-btn:active:not(:disabled),
+    .fi-icon-btn:active:not(:disabled),
+    .fi-sidebar-item-btn:active,
+    .fi-tabs-item:active,
+    .fi-wi-stats-overview-stat[href]:hover {
+        transform: none !important;
+    }
+}

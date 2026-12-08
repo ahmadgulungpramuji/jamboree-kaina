@@ -26,7 +26,7 @@ class PaymentResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pendaftaran & Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Operasional';
 
     protected static ?string $navigationLabel = 'Verifikasi Pembayaran';
 
@@ -34,7 +34,21 @@ class PaymentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Daftar Pembayaran Transfer';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = static::getModel()::query()
+            ->where('status', PaymentStatus::PENDING)
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
+    }
 
     public static function form(Schema $schema): Schema
     {

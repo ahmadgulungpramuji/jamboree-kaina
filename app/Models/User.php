@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -23,15 +24,39 @@ class User extends Authenticatable implements FilamentUser
     use HasFactory, HasRoles, Notifiable;
 
     /**
+     * Keep Spatie roles bound to the web guard even when authenticating via the admin guard.
+     */
+    protected string $guard_name = 'web';
+
+    /**
      * Determine if user can access the given Filament panel.
      */
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
-            return $this->hasAnyRole(['super_admin', 'committee']);
+            return $this->isAdmin();
         }
 
         return true;
+    }
+
+    /**
+     * Determine if the user has an admin or committee role.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole([
+            UserRole::SUPER_ADMIN->value,
+            UserRole::COMMITTEE->value,
+        ]);
+    }
+
+    /**
+     * Determine if the user is strictly a school registrant (non-admin).
+     */
+    public function isRegistrant(): bool
+    {
+        return $this->hasRole(UserRole::REGISTRANT->value) && ! $this->isAdmin();
     }
 
     /**

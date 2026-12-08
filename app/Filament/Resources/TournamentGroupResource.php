@@ -26,7 +26,7 @@ class TournamentGroupResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-group';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pertandingan & Seeding';
+    protected static string|UnitEnum|null $navigationGroup = 'Pertandingan';
 
     protected static ?string $navigationLabel = 'Bagan & Grup';
 

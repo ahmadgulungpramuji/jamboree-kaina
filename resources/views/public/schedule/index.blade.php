@@ -1,121 +1,136 @@
-<x-layouts.app :title="'Jadwal, Hasil & Klasemen - ' . ($tournament->name ?? 'Turnamen Basket')">
-<div class="min-h-screen bg-slate-50/70 pb-20">
-    {{-- Header --}}
-    <header class="border-b border-slate-200/80 bg-white/80 backdrop-blur sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <a href="{{ route('home') }}" class="flex items-center space-x-3">
-                    <div class="h-9 w-9 rounded-xl bg-orange-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
-                        K
-                    </div>
-                    <div>
-                        <span class="font-semibold tracking-tight text-slate-900 block leading-tight">Jadwal & Hasil Pertandingan</span>
-                        <span class="text-xs text-slate-500 font-medium">{{ $tournament->name ?? 'Basketball Jamboree 2027' }}</span>
-                    </div>
-                </a>
-            </div>
-            <div class="flex items-center space-x-3">
-                <a href="{{ route('home') }}" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
-                    &larr; Beranda
-                </a>
-                @auth
-                    <a href="{{ route('portal.dashboard') }}" class="text-xs font-semibold bg-orange-600 text-white px-3.5 py-1.5 rounded-lg shadow-sm hover:bg-orange-700 transition">
-                        Portal Pendaftar
-                    </a>
-                @else
-                    <a href="{{ route('login') }}" class="text-xs font-semibold bg-slate-900 text-white px-3.5 py-1.5 rounded-lg shadow-sm hover:bg-slate-800 transition">
-                        Masuk
-                    </a>
-                @endauth
-            </div>
-        </div>
-    </header>
+<x-layouts.app :use-livewire="false" :title="'Jadwal, Hasil & Klasemen — ' . ($tournament->name ?? 'Basketball Jamboree 2027')">
+<div class="min-h-dvh flex flex-col pb-16" data-schedule-root>
+    <x-ui.navbar active="schedule" title="Jadwal & Klasemen" :subtitle="$tournament->name ?? 'Basketball Jamboree 2027'" />
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        {{-- Hero Header --}}
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm mb-8">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <main class="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {{-- Page Header + Category Switcher --}}
+        <section class="surface-card rounded-[20px] p-5 sm:p-7 space-y-6">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                    <span class="text-xs font-bold text-orange-600 uppercase tracking-wider block">Official Tournament Fixtures</span>
-                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">Jadwal Pertandingan & Klasemen</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                        Pembaruan jadwal, skor pertandingan langsung, serta klasemen grup Basketball Jamboree Kaina Indonesia 2027.
+                    <x-ui.badge tone="accent">Pusat Pertandingan Resmi</x-ui.badge>
+                    <h1 class="display-heading text-2xl sm:text-4xl font-extrabold text-ink mt-2.5">
+                        Jadwal Pertandingan &amp; Klasemen
+                    </h1>
+                    <p class="text-sm text-ink-muted mt-1.5 max-w-2xl">
+                        Pantau pembaruan jadwal, skor pertandingan langsung, serta peringkat klasemen fase grup {{ $tournament->name ?? 'Basketball Jamboree Kaina Indonesia 2027' }}.
                     </p>
                 </div>
-                <div class="p-3 rounded-xl border border-slate-100 bg-slate-50 text-right">
-                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Venue Pertandingan</span>
-                    <span class="text-xs font-bold text-slate-800">GOR Darma Ayu, Kab. Indramayu</span>
+                <div class="rounded-2xl border border-line bg-surface-muted/70 px-4 py-3 text-left md:text-right shrink-0">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle block">Lokasi Pertandingan</span>
+                    <span class="text-xs sm:text-sm font-bold text-ink">{{ $tournament->venue ?? 'GOR Darma Ayu, Kab. Indramayu' }}</span>
                 </div>
             </div>
 
-            {{-- Category Selector Tabs --}}
+            {{-- Category Pills (Horizontal Scroll Snap on Mobile) --}}
             @if ($categories->isNotEmpty())
-                <div class="mt-6 border-t border-slate-100 pt-6">
-                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-3">Pilih Kategori:</span>
-                    <div class="flex flex-wrap items-center gap-2">
+                <div class="border-t border-line pt-5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle block mb-3">Pilih Kategori Tanding</span>
+                    <div class="snap-strip gap-2 pb-1">
                         @foreach ($categories as $cat)
-                            <a href="{{ route('schedule.index', ['category' => $cat->id]) }}" class="px-4 py-2 rounded-xl text-xs font-semibold transition border {{ $selectedCategory?->id === $cat->id ? 'bg-orange-600 border-orange-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100' }}">
+                            @php
+                                $isCurrent = $selectedCategory?->id === $cat->id;
+                            @endphp
+                            <a
+                                href="{{ route('schedule.index', ['category' => $cat->id]) }}"
+                                class="pressable inline-flex items-center min-h-[40px] px-4 rounded-xl text-xs font-semibold border transition {{ $isCurrent ? 'bg-accent text-accent-fg border-accent shadow-xs' : 'bg-surface-muted/60 border-line text-ink-muted hover:text-ink hover:border-line-strong' }}"
+                            >
                                 {{ $cat->display_name }}
                             </a>
                         @endforeach
                     </div>
                 </div>
             @endif
-        </div>
+        </section>
 
         @if (! $selectedCategory)
-            <div class="text-center py-12 rounded-2xl bg-white border border-slate-200">
-                <p class="text-slate-500 text-sm">Belum ada kategori yang dikonfigurasi.</p>
-            </div>
+            <x-ui.empty-state
+                title="Belum Ada Kategori Pertandingan"
+                description="Kategori pertandingan akan tampil setelah dikonfigurasi dan dipublikasikan oleh penyelenggara."
+            />
         @else
-            {{-- Klasemen Grup --}}
-            <div class="space-y-6 mb-10">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-slate-900">Klasemen Fase Grup ({{ $selectedCategory->display_name }})</h2>
-                    <span class="text-xs text-slate-500">Aturan: Menang = 2 pts &bull; Kalah = 1 pt</span>
+            {{-- Mobile Section Switcher (Klasemen vs Jadwal) --}}
+            <div class="sm:hidden grid grid-cols-2 gap-1.5 rounded-xl bg-surface-muted p-1 border border-line" role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    data-tab-group="schedule-mobile"
+                    data-tab-trigger="matches"
+                    data-active="true"
+                    aria-selected="true"
+                    class="pressable min-h-[42px] rounded-lg text-xs font-bold data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs text-ink-muted"
+                >
+                    Jadwal &amp; Skor
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    data-tab-group="schedule-mobile"
+                    data-tab-trigger="standings"
+                    data-active="false"
+                    aria-selected="false"
+                    class="pressable min-h-[42px] rounded-lg text-xs font-bold data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs text-ink-muted"
+                >
+                    Klasemen Grup
+                </button>
+            </div>
+
+            {{-- Standings Section --}}
+            <section data-tab-group="schedule-mobile" data-tab-panel="standings" class="hidden sm:block space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h2 class="section-heading text-lg sm:text-xl font-extrabold text-ink">
+                        Klasemen Fase Grup &mdash; {{ $selectedCategory->display_name }}
+                    </h2>
+                    <span class="text-xs font-medium text-ink-muted tabular-nums">Aturan poin: Menang = 2 &middot; Kalah = 1</span>
                 </div>
 
                 @if (empty($groupsWithStandings))
-                    <div class="p-8 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
-                        <p class="text-xs text-slate-500">Belum ada pembagian grup untuk kategori ini.</p>
-                    </div>
+                    <x-ui.empty-state
+                        title="Belum Ada Pembagian Grup"
+                        description="Pembagian grup untuk kategori {{ $selectedCategory->display_name }} akan diumumkan setelah Technical Meeting."
+                    />
                 @else
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         @foreach ($groupsWithStandings as $item)
-                            <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                                <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                                    <h3 class="font-bold text-slate-900 text-base">{{ $item['group']->name }}</h3>
-                                    <span class="text-xs font-semibold text-slate-400">{{ count($item['standings']) }} Tim</span>
+                            <div class="surface-card rounded-2xl overflow-hidden">
+                                <div class="flex items-center justify-between px-5 py-4 border-b border-line bg-surface-muted/40">
+                                    <h3 class="font-bold text-ink text-base">{{ $item['group']->name }}</h3>
+                                    <x-ui.badge tone="neutral">{{ count($item['standings']) }} Tim</x-ui.badge>
                                 </div>
 
                                 <div class="overflow-x-auto">
                                     <table class="w-full text-left text-xs border-collapse">
                                         <thead>
-                                            <tr class="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
-                                                <th class="py-2.5 px-2">Pos</th>
-                                                <th class="py-2.5 px-3">Nama Tim</th>
-                                                <th class="py-2.5 px-2 text-center">Main</th>
-                                                <th class="py-2.5 px-2 text-center">M</th>
-                                                <th class="py-2.5 px-2 text-center">K</th>
-                                                <th class="py-2.5 px-2 text-center">Poin</th>
-                                                <th class="py-2.5 px-3 text-right">Selisih</th>
+                                            <tr class="border-b border-line text-ink-subtle uppercase tracking-wider text-[11px] font-semibold">
+                                                <th class="py-3 pl-5 pr-2 w-12">Pos</th>
+                                                <th class="py-3 px-3">Sekolah / Tim</th>
+                                                <th class="py-3 px-2 text-center">Main</th>
+                                                <th class="py-3 px-2 text-center">M</th>
+                                                <th class="py-3 px-2 text-center">K</th>
+                                                <th class="py-3 px-2 text-center">Poin</th>
+                                                <th class="py-3 pl-2 pr-5 text-right">Selisih</th>
                                             </tr>
                                         </thead>
-                                        <tbody class="divide-y divide-slate-100">
+                                        <tbody class="divide-y divide-line">
                                             @foreach ($item['standings'] as $st)
-                                                <tr class="hover:bg-slate-50/70 transition {{ $st['rank'] <= 2 ? 'font-semibold' : '' }}">
-                                                    <td class="py-2.5 px-2">
-                                                        <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] {{ $st['rank'] <= 2 ? 'bg-orange-100 text-orange-700 font-bold' : 'bg-slate-100 text-slate-600' }}">
+                                                @php
+                                                    $isTopTwo = $st['rank'] <= 2;
+                                                @endphp
+                                                <tr class="hover:bg-surface-muted/40 transition {{ $isTopTwo ? 'font-semibold' : '' }}">
+                                                    <td class="py-3 pl-5 pr-2 relative">
+                                                        @if ($isTopTwo)
+                                                            <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent" aria-hidden="true"></span>
+                                                        @endif
+                                                        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold tabular-nums {{ $isTopTwo ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-muted' }}">
                                                             {{ $st['rank'] }}
                                                         </span>
                                                     </td>
-                                                    <td class="py-2.5 px-3 text-slate-900">{{ $st['team_name'] }}</td>
-                                                    <td class="py-2.5 px-2 text-center text-slate-600">{{ $st['played'] }}</td>
-                                                    <td class="py-2.5 px-2 text-center text-emerald-700 font-bold">{{ $st['won'] }}</td>
-                                                    <td class="py-2.5 px-2 text-center text-rose-700">{{ $st['lost'] }}</td>
-                                                    <td class="py-2.5 px-2 text-center font-bold text-slate-900 bg-orange-50/50">{{ $st['points'] }}</td>
-                                                    <td class="py-2.5 px-3 text-right font-mono {{ $st['goal_diff'] > 0 ? 'text-emerald-700' : ($st['goal_diff'] < 0 ? 'text-rose-700' : 'text-slate-500') }}">
-                                                        {{ $st['goal_diff'] > 0 ? '+'.$st['goal_diff'] : $st['goal_diff'] }}
+                                                    <td class="py-3 px-3 text-ink">{{ $st['team_name'] }}</td>
+                                                    <td class="py-3 px-2 text-center text-ink-muted tabular-nums">{{ $st['played'] }}</td>
+                                                    <td class="py-3 px-2 text-center text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">{{ $st['won'] }}</td>
+                                                    <td class="py-3 px-2 text-center text-rose-600 dark:text-rose-400 tabular-nums">{{ $st['lost'] }}</td>
+                                                    <td class="py-3 px-2 text-center font-extrabold text-ink bg-surface-muted/50 tabular-nums">{{ $st['points'] }}</td>
+                                                    <td class="py-3 pl-2 pr-5 text-right font-mono tabular-nums {{ $st['goal_diff'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($st['goal_diff'] < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-ink-muted') }}">
+                                                        {{ $st['goal_diff'] > 0 ? '+' . $st['goal_diff'] : $st['goal_diff'] }}
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -126,53 +141,125 @@
                         @endforeach
                     </div>
                 @endif
-            </div>
+            </section>
 
-            {{-- Jadwal & Skor Pertandingan --}}
-            <div class="space-y-6">
-                <h2 class="text-lg font-bold text-slate-900">Jadwal & Hasil Pertandingan</h2>
+            {{-- Matches Section with Client-Side Filter --}}
+            <section data-tab-group="schedule-mobile" data-tab-panel="matches" class="space-y-5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <h2 class="section-heading text-lg sm:text-xl font-extrabold text-ink">
+                        Jadwal &amp; Hasil Pertandingan
+                    </h2>
+
+                    @if ($matches->isNotEmpty())
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <div class="relative">
+                                <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-subtle" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                                </svg>
+                                <input
+                                    type="search"
+                                    data-schedule-search
+                                    placeholder="Cari nama sekolah atau lapangan..."
+                                    class="input-field pl-10 sm:w-64 text-sm"
+                                />
+                            </div>
+
+                            <div class="snap-strip gap-1.5 rounded-xl bg-surface-muted p-1 border border-line">
+                                @foreach ([
+                                    'all' => 'Semua',
+                                    'in_progress' => 'Berlangsung',
+                                    'scheduled' => 'Terjadwal',
+                                    'completed' => 'Selesai',
+                                ] as $statusKey => $statusLabel)
+                                    <button
+                                        type="button"
+                                        data-schedule-status="{{ $statusKey }}"
+                                        data-active="{{ $statusKey === 'all' ? 'true' : 'false' }}"
+                                        aria-pressed="{{ $statusKey === 'all' ? 'true' : 'false' }}"
+                                        class="pressable min-h-[36px] px-3 rounded-lg text-xs font-semibold transition data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs text-ink-muted"
+                                    >
+                                        {{ $statusLabel }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
 
                 @if ($matches->isEmpty())
-                    <div class="p-8 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
-                        <p class="text-xs text-slate-500">Belum ada pertandingan yang dijadwalkan pada kategori ini.</p>
-                    </div>
+                    <x-ui.empty-state
+                        title="Belum Ada Jadwal Pertandingan"
+                        description="Pertandingan untuk kategori {{ $selectedCategory->display_name }} belum dijadwalkan."
+                    />
                 @else
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         @foreach ($matches as $match)
-                            <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm flex flex-col justify-between">
-                                <div>
-                                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                                        <span class="text-[11px] font-bold text-slate-400">Game #{{ $match->match_number }} &bull; {{ $match->tournamentGroup?->name ?? $match->round->label() }}</span>
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold {{ $match->status->color() === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($match->status->color() === 'warning' ? 'bg-amber-50 text-amber-700 border border-amber-200 animate-pulse' : 'bg-slate-100 text-slate-600') }}">
-                                            {{ $match->status->label() }}
+                            @php
+                                $homeName = $match->homeTeam?->registration?->school?->name ?? 'Menunggu Pemenang';
+                                $awayName = $match->awayTeam?->registration?->school?->name ?? 'Menunggu Pemenang';
+                                $hasScore = in_array($match->status->value, ['completed', 'in_progress'], true);
+                                $homeWins = $match->status->value === 'completed' && $match->home_score > $match->away_score;
+                                $awayWins = $match->status->value === 'completed' && $match->away_score > $match->home_score;
+                                $statusTone = match ($match->status->color()) {
+                                    'success' => 'success',
+                                    'warning' => 'warning',
+                                    'danger' => 'danger',
+                                    default => 'neutral',
+                                };
+                            @endphp
+                            <article
+                                data-match-card
+                                data-match-status="{{ $match->status->value }}"
+                                data-match-search="{{ $homeName }} {{ $awayName }} {{ $match->court }} {{ $match->tournamentGroup?->name }}"
+                                class="surface-card hover-lift rounded-2xl p-5 flex flex-col justify-between gap-4"
+                            >
+                                <div class="flex items-center justify-between gap-2 pb-3 border-b border-line">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-ink-subtle tabular-nums">
+                                        Laga #{{ $match->match_number }} &middot; {{ $match->tournamentGroup?->name ?? $match->round->label() }}
+                                    </span>
+                                    <x-ui.badge :tone="$statusTone" :dot="$match->status->value === 'in_progress'">
+                                        {{ $match->status->label() }}
+                                    </x-ui.badge>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div class="min-w-0 flex items-center gap-2">
+                                            <span class="h-2 w-2 rounded-full shrink-0 {{ $homeWins ? 'bg-accent' : 'bg-line-strong' }}" aria-hidden="true"></span>
+                                            <span class="text-sm {{ $homeWins ? 'font-bold text-ink' : 'font-semibold text-ink-muted' }} truncate">{{ $homeName }}</span>
+                                        </div>
+                                        <span class="text-lg font-extrabold tabular-nums {{ $hasScore ? ($homeWins ? 'text-ink' : 'text-ink-muted') : 'text-ink-subtle' }}">
+                                            {{ $hasScore ? $match->home_score : '—' }}
                                         </span>
                                     </div>
 
-                                    <div class="py-4 space-y-3">
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-xs font-bold text-slate-900 truncate max-w-[180px]">{{ $match->homeTeam?->registration?->school?->name ?? 'TBD' }}</span>
-                                            <span class="text-base font-bold font-mono {{ $match->status->value === 'completed' ? 'text-slate-900' : 'text-slate-300' }}">
-                                                {{ $match->status->value === 'completed' || $match->status->value === 'in_progress' ? $match->home_score : '-' }}
-                                            </span>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div class="min-w-0 flex items-center gap-2">
+                                            <span class="h-2 w-2 rounded-full shrink-0 {{ $awayWins ? 'bg-accent' : 'bg-line-strong' }}" aria-hidden="true"></span>
+                                            <span class="text-sm {{ $awayWins ? 'font-bold text-ink' : 'font-semibold text-ink-muted' }} truncate">{{ $awayName }}</span>
                                         </div>
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-xs font-bold text-slate-900 truncate max-w-[180px]">{{ $match->awayTeam?->registration?->school?->name ?? 'TBD' }}</span>
-                                            <span class="text-base font-bold font-mono {{ $match->status->value === 'completed' ? 'text-slate-900' : 'text-slate-300' }}">
-                                                {{ $match->status->value === 'completed' || $match->status->value === 'in_progress' ? $match->away_score : '-' }}
-                                            </span>
-                                        </div>
+                                        <span class="text-lg font-extrabold tabular-nums {{ $hasScore ? ($awayWins ? 'text-ink' : 'text-ink-muted') : 'text-ink-subtle' }}">
+                                            {{ $hasScore ? $match->away_score : '—' }}
+                                        </span>
                                     </div>
                                 </div>
 
-                                <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                                    <span>{{ $match->scheduled_at->format('d M Y &bull; H:i') }} WIB</span>
-                                    <span class="truncate max-w-[120px]">{{ $match->court }}</span>
+                                <div class="pt-3 border-t border-line flex items-center justify-between gap-2 text-xs text-ink-muted tabular-nums">
+                                    <span>{{ $match->scheduled_at->translatedFormat('d M Y · H:i') }} WIB</span>
+                                    <span class="truncate max-w-[140px] font-medium text-ink">{{ $match->court }}</span>
                                 </div>
-                            </div>
+                            </article>
                         @endforeach
                     </div>
+
+                    <div data-schedule-empty class="hidden">
+                        <x-ui.empty-state
+                            title="Pertandingan Tidak Ditemukan"
+                            description="Coba ubah kata kunci pencarian sekolah atau pilih filter status lainnya."
+                        />
+                    </div>
                 @endif
-            </div>
+            </section>
         @endif
     </main>
 </div>

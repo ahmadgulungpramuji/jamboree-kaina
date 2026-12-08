@@ -26,9 +26,9 @@ class TournamentMatchResource extends Resource
 {
     protected static ?string $model = TournamentMatch::class;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-trophy';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pertandingan & Seeding';
+    protected static string|UnitEnum|null $navigationGroup = 'Pertandingan';
 
     protected static ?string $navigationLabel = 'Jadwal & Skor Pertandingan';
 
@@ -48,7 +48,7 @@ class TournamentMatchResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('match_number')
-                    ->label('Game #')
+                    ->label('Laga #')
                     ->sortable()
                     ->weight('bold')
                     ->alignCenter(),
@@ -67,8 +67,8 @@ class TournamentMatchResource extends Resource
                     ->label('Lapangan')
                     ->limit(25),
                 TextColumn::make('homeTeam.registration.school.name')
-                    ->label('Tim Home')
-                    ->placeholder('TBD')
+                    ->label('Tim Tuan Rumah')
+                    ->placeholder('Menunggu')
                     ->weight('bold'),
                 TextColumn::make('score_display')
                     ->label('Skor')
@@ -80,8 +80,8 @@ class TournamentMatchResource extends Resource
                     ->weight('bold')
                     ->color(fn (TournamentMatch $record): string => $record->status === MatchStatus::COMPLETED ? 'success' : 'gray'),
                 TextColumn::make('awayTeam.registration.school.name')
-                    ->label('Tim Away')
-                    ->placeholder('TBD')
+                    ->label('Tim Tamu')
+                    ->placeholder('Menunggu')
                     ->weight('bold'),
                 TextColumn::make('status')
                     ->label('Status')

@@ -171,3 +171,29 @@ test('halaman register menampilkan tombol Google', function () {
     $response->assertSee('Daftar dengan Google');
     $response->assertSee(route('auth.google.redirect'));
 });
+
+test('callback google menolak akun super admin dan panitia tanpa menautkan google_id', function (UserRole $role) {
+    $admin = User::factory()->create([
+        'email' => $role->value.'@jamboreekaina.id',
+        'google_id' => null,
+    ]);
+    $admin->assignRole($role->value);
+
+    $googleUser = mockSocialiteUser(
+        id: '999888777',
+        name: 'Admin Panitia',
+        email: $admin->email,
+    );
+    mockSocialiteDriver($googleUser);
+
+    $response = $this->get(route('auth.google.callback'));
+
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHasErrors('google');
+    $this->assertGuest();
+
+    expect($admin->fresh()?->google_id)->toBeNull();
+})->with([
+    'super_admin' => [UserRole::SUPER_ADMIN],
+    'committee' => [UserRole::COMMITTEE],
+]);

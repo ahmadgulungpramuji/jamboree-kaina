@@ -37,4 +37,5 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 
 ## Fase 6 — Hardening & Rilis
 - [x] Audit keamanan, retensi data, backup, monitoring.
+- [x] Pemisahan URL & otorisasi ketat Portal Pendaftar vs Panel Admin (`/admin-jambore`, configurable via `ADMIN_PANEL_PATH`).
 - [x] Panduan deployment server, UAT dengan panitia, rilis.

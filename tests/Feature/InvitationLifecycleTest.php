@@ -84,7 +84,7 @@ test('committee and super admin can access invitation and message template resou
     $admin = User::factory()->create();
     $admin->assignRole(UserRole::SUPER_ADMIN->value);
 
-    $this->actingAs($admin);
+    $this->actingAs($admin, 'admin');
 
     $this->get(InvitationResource::getUrl('index'))->assertSuccessful();
     $this->get(MessageTemplateResource::getUrl('index'))->assertSuccessful();

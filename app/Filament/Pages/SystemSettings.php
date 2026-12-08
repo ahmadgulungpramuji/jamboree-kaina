@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use App\Support\BrandingTheme;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\TextInput;
@@ -19,7 +20,7 @@ class SystemSettings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan & Aturan';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan';
 
     protected static ?string $navigationLabel = 'Pengaturan Sistem';
 
@@ -27,7 +28,7 @@ class SystemSettings extends Page
 
     protected string $view = 'filament.pages.system-settings';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 5;
 
     public ?string $accent_color = '#ea580c';
 
@@ -104,6 +105,8 @@ class SystemSettings extends Page
         Setting::set('privacy.retention_days', (int) ($data['retention_days'] ?? 30), 'privacy');
         Setting::set('contact.committee_phone', $data['committee_phone'] ?? '081234567890', 'contact');
         Setting::set('contact.committee_email', $data['committee_email'] ?? 'panitia@jamboreekaina.id', 'contact');
+
+        BrandingTheme::forgetCache();
 
         Notification::make()
             ->title('Pengaturan berhasil disimpan')

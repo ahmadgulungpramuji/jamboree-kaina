@@ -231,7 +231,7 @@ test('admin can export registrations excel spreadsheet', function () {
     $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
     Registration::factory()->count(3)->create(['tournament_id' => $tournament->id]);
 
-    $response = $this->actingAs($admin)->get(route('admin.export.registrations', $tournament));
+    $response = $this->actingAs($admin, 'admin')->get(route('admin.export.registrations', $tournament));
 
     $response->assertSuccessful();
     expect($response->headers->get('content-disposition'))->toContain('.xlsx');

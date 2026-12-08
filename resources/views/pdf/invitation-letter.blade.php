@@ -1,3 +1,7 @@
+@php
+    $theme = $branding ?? \App\Support\BrandingTheme::current();
+    $accent = $theme['accent'];
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -5,43 +9,53 @@
     <title>Surat Undangan Resmi - {{ $school->name }}</title>
     <style>
         @page {
-            margin: 2.5cm 2.5cm 2.5cm 2.5cm;
+            size: A4 portrait;
+            margin: 20mm 22mm 22mm 22mm;
         }
         body {
-            font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 11pt;
-            line-height: 1.5;
-            color: #111827;
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 10pt;
+            line-height: 1.55;
+            color: #111113;
+            margin: 0;
+            padding: 0;
+        }
+        .accent-bar {
+            height: 4px;
+            background-color: {{ $accent }};
+            margin-bottom: 14px;
         }
         .header {
-            text-align: center;
-            border-bottom: 3px double #1f2937;
+            border-bottom: 1.5px solid #111113;
             padding-bottom: 12px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
         .header h1 {
-            font-size: 15pt;
+            font-size: 13.5pt;
             font-weight: bold;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.3px;
             margin: 0;
             text-transform: uppercase;
+            color: #111113;
         }
         .header h2 {
-            font-size: 13pt;
+            font-size: 11pt;
             font-weight: bold;
-            color: #ea580c;
-            margin: 4px 0 6px 0;
+            color: {{ $accent }};
+            margin: 3px 0 5px 0;
             text-transform: uppercase;
+            letter-spacing: 0.4px;
         }
         .header p {
             font-size: 8.5pt;
-            color: #4b5563;
+            color: #5e5e68;
             margin: 0;
         }
         .meta-table {
             width: 100%;
+            border-collapse: collapse;
             margin-bottom: 18px;
-            font-size: 10.5pt;
+            font-size: 9.5pt;
         }
         .meta-table td {
             vertical-align: top;
@@ -49,31 +63,40 @@
         }
         .meta-label {
             width: 15%;
+            color: #5e5e68;
         }
         .meta-separator {
             width: 3%;
+            color: #5e5e68;
         }
         .recipient {
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .content {
             text-align: justify;
             white-space: pre-line;
-            margin-bottom: 30px;
+            margin-bottom: 22px;
         }
         .event-box {
-            background-color: #f9fafb;
-            border-left: 4px solid #ea580c;
-            padding: 10px 14px;
-            margin: 15px 0;
-            font-size: 10pt;
+            background-color: #f7f7f5;
+            border: 1px solid #e4e4e7;
+            border-left: 3.5px solid {{ $accent }};
+            padding: 12px 15px;
+            margin: 16px 0 20px 0;
+            font-size: 9.5pt;
+        }
+        .event-box table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
         }
         .event-box table td {
-            padding: 3px 0;
+            padding: 2.5px 0;
+            vertical-align: top;
         }
         .signature-table {
             width: 100%;
-            margin-top: 40px;
+            margin-top: 32px;
             page-break-inside: avoid;
         }
         .signature-col {
@@ -83,7 +106,7 @@
             text-align: right;
         }
         .signature-space {
-            height: 70px;
+            height: 62px;
         }
         .signer-name {
             font-weight: bold;
@@ -92,10 +115,16 @@
     </style>
 </head>
 <body>
+    <div class="accent-bar"></div>
+
     <div class="header">
         <h1>Basket Bersaudara Kaina Indonesia</h1>
         <h2>Basketball Jamboree Kaina Indonesia 2027</h2>
-        <p>Sekretariat: GOR Darma Ayu, Kabupaten Indramayu, Jawa Barat | Email: panitia@jamboreekaina.id | WA: 0812-3456-7890</p>
+        <p>
+            Sekretariat: {{ $tournament->venue ?: 'GOR Darma Ayu, Kabupaten Indramayu' }} &bull;
+            Email: {{ $theme['committee_email'] }} &bull;
+            WA: {{ $theme['committee_phone'] }}
+        </p>
     </div>
 
     <table class="meta-table">
@@ -107,7 +136,7 @@
         <tr>
             <td class="meta-label">Lampiran</td>
             <td class="meta-separator">:</td>
-            <td>1 (Satu) Berkas Fact Sheet & Formulir LOI</td>
+            <td>1 (Satu) Berkas Fact Sheet &amp; Formulir LOI</td>
         </tr>
         <tr>
             <td class="meta-label">Perihal</td>
@@ -125,32 +154,32 @@
     <div class="content">{{ $renderedBody }}</div>
 
     <div class="event-box">
-        <strong>Detail Pelaksanaan Kegiatan:</strong>
-        <table style="width: 100%; margin-top: 6px;">
+        <strong style="font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.5px; color: #52525b;">Detail Pelaksanaan Kegiatan</strong>
+        <table>
             <tr>
-                <td style="width: 28%;">Nama Kejuaraan</td>
-                <td style="width: 4%;">:</td>
+                <td style="width: 28%; color: #5e5e68;">Nama Kejuaraan</td>
+                <td style="width: 3%;">:</td>
                 <td><strong>{{ $tournament->name }}</strong></td>
             </tr>
             <tr>
-                <td>Tanggal Turnamen</td>
+                <td style="color: #5e5e68;">Tanggal Turnamen</td>
                 <td>:</td>
-                <td>{{ $tournament->starts_on->translatedFormat('d') }} – {{ $tournament->ends_on->translatedFormat('d F Y') }}</td>
+                <td>{{ $tournament->starts_on->translatedFormat('d') }}–{{ $tournament->ends_on->translatedFormat('d F Y') }}</td>
             </tr>
             <tr>
-                <td>Tempat Pelaksanaan</td>
+                <td style="color: #5e5e68;">Tempat Pelaksanaan</td>
                 <td>:</td>
                 <td>{{ $tournament->venue }}</td>
             </tr>
             <tr>
-                <td>Kategori Jenjang</td>
+                <td style="color: #5e5e68;">Kategori Jenjang</td>
                 <td>:</td>
-                <td>SD / Sederajat, SMP / Sederajat, SMA / Sederajat (Putra & Putri)</td>
+                <td>SD / Sederajat, SMP / Sederajat, SMA / Sederajat (Putra &amp; Putri)</td>
             </tr>
             <tr>
-                <td>Batas Akhir LOI</td>
+                <td style="color: #5e5e68;">Batas Akhir LOI</td>
                 <td>:</td>
-                <td><strong>{{ $tournament->loi_deadline?->translatedFormat('d F Y') ?: '14 Desember 2026' }}</strong></td>
+                <td><strong style="color: {{ $accent }};">{{ $tournament->loi_deadline?->translatedFormat('d F Y') ?: '14 Desember 2026' }}</strong></td>
             </tr>
         </table>
     </div>
@@ -164,10 +193,10 @@
             <td class="signature-col"></td>
             <td class="signature-col signature-right">
                 Indramayu, {{ now()->translatedFormat('d F Y') }}<br>
-                Panitia Pelaksana Basketball Jamboree 2027<br>
+                Panitia Pelaksana {{ $tournament->name }}<br>
                 <div class="signature-space"></div>
                 <span class="signer-name">{{ $signerName }}</span><br>
-                <span>{{ $signerTitle }}</span>
+                <span style="color: #5e5e68;">{{ $signerTitle }}</span>
             </td>
         </tr>
     </table>

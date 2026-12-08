@@ -2,7 +2,7 @@
     <form wire:submit="save" class="space-y-6">
         {{ $this->form }}
 
-        <div class="flex justify-end">
+        <div class="flex items-center justify-end gap-3 pt-2">
             <x-filament::button type="submit" size="lg">
                 Simpan Perubahan Pengaturan
             </x-filament::button>

@@ -31,7 +31,7 @@ class TournamentResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-trophy';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Turnamen & Kategori';
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     protected static ?string $navigationLabel = 'Turnamen';
 

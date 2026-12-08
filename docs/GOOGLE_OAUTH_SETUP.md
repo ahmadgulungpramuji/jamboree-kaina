@@ -4,6 +4,7 @@ Panduan ini menjelaskan langkah-langkah membuat Google OAuth Client ID & Secret 
 
 > [!NOTE]
 > Anda membutuhkan akun Google dan akses ke [Google Cloud Console](https://console.cloud.google.com/).
+> Fitur Google OAuth ini **khusus untuk pendaftar sekolah (`registrant`)**. Akun panitia/admin (`super_admin` dan `committee`) masuk terpisah melalui panel admin (`/{ADMIN_PANEL_PATH}`, default `/admin-jambore`) dan otomatis ditolak jika mencoba masuk lewat Google OAuth.
 
 ---
 

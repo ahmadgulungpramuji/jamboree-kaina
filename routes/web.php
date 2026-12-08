@@ -5,18 +5,19 @@ declare(strict_types=1);
 use App\Exports\RegistrationsExport;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Public\DocumentDownloadController;
+use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\InvitationController;
 use App\Http\Controllers\Public\InvoiceDownloadController;
 use App\Http\Controllers\Public\RosterDownloadController;
 use App\Http\Controllers\Public\TournamentScheduleController;
+use App\Http\Middleware\EnsureRegistrant;
 use App\Livewire\Portal\Dashboard;
 use App\Models\Tournament;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Maatwebsite\Excel\Facades\Excel;
 
-Route::get('/', function () {
-    return view('public.home');
-})->name('home');
+Route::get('/', HomeController::class)->name('home');
 
 Route::get('/jadwal-klasemen', [TournamentScheduleController::class, 'index'])->name('schedule.index');
 
@@ -28,21 +29,27 @@ Route::middleware(['guest', 'throttle:10,1'])->group(function () {
 Route::get('/undangan/{token}', [InvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitations.show');
 Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->middleware('throttle:20,1')->name('invitations.pdf');
 
-Route::middleware(['auth', 'throttle:60,1'])->group(function () {
-    Route::get('/portal', Dashboard::class)->name('portal.dashboard');
+Route::get('/portal', Dashboard::class)
+    ->middleware([EnsureRegistrant::class, 'throttle:60,1'])
+    ->name('portal.dashboard');
+
+Route::middleware(['auth:admin,web', 'throttle:60,1'])->group(function () {
     Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');
     Route::get('/invoice/{invoice}/pdf', [InvoiceDownloadController::class, 'downloadPdf'])->name('invoices.pdf');
     Route::get('/tim/{team}/roster-pdf', [RosterDownloadController::class, 'downloadPdf'])->name('teams.roster_pdf');
-
-    // Admin Excel Export Route
-    Route::get('/admin/export/registrations/{tournament}', function (Tournament $tournament) {
-        if (! auth()->user()?->hasAnyRole(['super_admin', 'committee'])) {
-            abort(403);
-        }
-
-        return Excel::download(
-            new RegistrationsExport($tournament->id),
-            sprintf('Rekap-Peserta-%s-%s.xlsx', $tournament->slug, date('Ymd'))
-        );
-    })->name('admin.export.registrations');
 });
+
+// Admin Excel Export Route
+$adminPath = trim((string) config('app.admin.path', 'admin-jambore'), '/');
+Route::get('/'.$adminPath.'/export/registrations/{tournament}', function (Tournament $tournament) {
+    $user = auth('admin')->user();
+
+    if (! $user instanceof User || ! $user->isAdmin()) {
+        abort(403, 'Akses ditolak. Halaman ini khusus untuk panitia dan admin.');
+    }
+
+    return Excel::download(
+        new RegistrationsExport($tournament->id),
+        sprintf('Rekap-Peserta-%s-%s.xlsx', $tournament->slug, date('Ymd'))
+    );
+})->middleware('throttle:60,1')->name('admin.export.registrations');

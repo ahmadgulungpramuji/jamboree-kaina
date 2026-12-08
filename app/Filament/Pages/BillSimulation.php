@@ -18,7 +18,7 @@ class BillSimulation extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calculator';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Simulasi';
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     protected static ?string $navigationLabel = 'Simulasi Tagihan';
 
@@ -26,7 +26,7 @@ class BillSimulation extends Page
 
     protected string $view = 'filament.pages.bill-simulation';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     public ?int $tournament_id = null;
 
@@ -80,6 +80,20 @@ class BillSimulation extends Page
 
     public function updatedTeamCounts(): void
     {
+        $this->runSimulation();
+    }
+
+    public function incrementTeamCount(int $categoryId): void
+    {
+        $current = max(0, (int) ($this->team_counts[$categoryId] ?? 0));
+        $this->team_counts[$categoryId] = min(5, $current + 1);
+        $this->runSimulation();
+    }
+
+    public function decrementTeamCount(int $categoryId): void
+    {
+        $current = max(0, (int) ($this->team_counts[$categoryId] ?? 0));
+        $this->team_counts[$categoryId] = max(0, $current - 1);
         $this->runSimulation();
     }
 

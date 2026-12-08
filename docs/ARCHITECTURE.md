@@ -3,7 +3,7 @@
 ## Layer
 - `app/Models`, `app/Enums`, `app/Policies`
 - `app/Actions/*` : logika bisnis (mis. `SubmitLoi`, `SubmitRoster`, `VerifyTeam`, `GenerateInvoice`, `AssignPot`)
-- `app/Filament/*` : panel admin di path `/admin`
+- `app/Filament/*` : panel admin di path `/{ADMIN_PANEL_PATH}` (default `/admin-jambore`)
 - `app/Livewire/Portal/*` : komponen portal pendaftar di path `/portal`
 - `app/Http/Controllers/Public/*` : halaman publik
 - `resources/views/{public,portal,pdf}`
@@ -24,10 +24,11 @@ Beranda, info turnamen (fact sheet, linimasa), daftar peserta, kontak, halaman u
 8. Unduhan (surat undangan, roster PDF, kartu tim)
 9. Profil & bantuan (kontak panitia)
 
-### Panel admin (`/admin`, Filament)
+### Panel admin (`/{ADMIN_PANEL_PATH}`, default `/admin-jambore`, Filament)
 Dashboard statistik; Turnamen & kategori; Database sekolah; Undangan & log follow-up; Pendaftaran; Tim & verifikasi berkas (antrian review); Seeding & drawing; Paket & diskon; Invoice & pembayaran; Pengguna & peran; Ekspor (Excel/PDF); Log aktivitas; Pengaturan (Filament Settings: turnamen & mode pendaftaran, kategori & biaya, aturan diskon, aturan kelayakan, rekening bank, template surat/pesan, branding, retensi data), **Simulasi Tagihan**, Riwayat Perubahan Aturan.
 
 ## Otorisasi
+- Pemisahan portal ketat berbasis tabel `roles` dan `model_has_roles`: panel admin (`/{ADMIN_PANEL_PATH}`) hanya dapat diakses `super_admin` dan `committee`, sedangkan portal pendaftar (`/portal`, `/login`, Google OAuth) khusus `registrant`. Tidak ada tautan panel admin pada halaman publik maupun portal pendaftar, serta redirect `url.intended` dipisahkan per portal.
 - `super_admin`: semua. `committee`: kelola pendaftaran, verifikasi, undangan; tidak boleh ubah pengaturan sistem.
 - `registrant`: hanya data `school_id` miliknya, hanya sebelum deadline atau selama status `draft/rejected`.
 

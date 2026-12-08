@@ -28,7 +28,7 @@ class MessageTemplateResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-bottom-center-text';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan & Aturan';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan';
 
     protected static ?string $navigationLabel = 'Template Pesan';
 

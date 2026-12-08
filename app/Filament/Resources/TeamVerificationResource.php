@@ -28,7 +28,7 @@ class TeamVerificationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-check-badge';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Verifikasi & Roster';
+    protected static string|UnitEnum|null $navigationGroup = 'Operasional';
 
     protected static ?string $navigationLabel = 'Antrian Verifikasi Tim';
 
@@ -36,7 +36,21 @@ class TeamVerificationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Antrian Verifikasi Roster Tim';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = static::getModel()::query()
+            ->where('status', TeamStatus::ROSTER_SUBMITTED)
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -106,13 +120,13 @@ class TeamVerificationResource extends Resource
                         $summary = [];
 
                         if (! empty($result['violations'])) {
-                            $summary[] = "🔴 PELANGGARAN KELAYAKAN:\n- ".implode("\n- ", $result['violations']);
+                            $summary[] = "PELANGGARAN KELAYAKAN:\n- ".implode("\n- ", $result['violations']);
                         }
                         if (! empty($result['warnings'])) {
-                            $summary[] = "⚠️ PERINGATAN / CATATAN:\n- ".implode("\n- ", $result['warnings']);
+                            $summary[] = "PERINGATAN / CATATAN:\n- ".implode("\n- ", $result['warnings']);
                         }
                         if (empty($result['violations']) && empty($result['warnings'])) {
-                            $summary[] = '✅ Seluruh pemain dan ofisial memenuhi batas usia, kuota tim, serta berkas wajib lengkap.';
+                            $summary[] = 'Memenuhi syarat: seluruh pemain dan ofisial sesuai batas usia, kuota tim, serta kelengkapan berkas.';
                         }
 
                         return implode("\n\n", $summary);

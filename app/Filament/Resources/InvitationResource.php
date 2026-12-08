@@ -37,7 +37,7 @@ class InvitationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Sekolah & Undangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Operasional';
 
     protected static ?string $navigationLabel = 'Undangan Jalur Prestasi';
 
@@ -45,7 +45,7 @@ class InvitationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Daftar Undangan Jalur Prestasi';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {

@@ -22,7 +22,7 @@ test('super admin can access all admin foundation resources and simulation', fun
     $admin = User::factory()->create();
     $admin->assignRole(UserRole::SUPER_ADMIN->value);
 
-    $this->actingAs($admin);
+    $this->actingAs($admin, 'admin');
 
     $this->get(TournamentResource::getUrl('index'))->assertSuccessful();
     $this->get(CategoryResource::getUrl('index'))->assertSuccessful();
