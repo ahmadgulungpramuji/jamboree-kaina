@@ -43,3 +43,4 @@ Email lewat queue. WhatsApp: awalnya tautan `wa.me` dengan template terisi (tanp
 
 ## Deploy (rencana)
 VPS/hosting dengan PHP 8.3, MySQL 8, queue worker (Supervisor), scheduler (cron), storage privat, backup harian database.
+HTTPS di belakang reverse proxy: set `APP_URL=https://domain` dan `SESSION_SECURE_COOKIE=true`, pastikan proxy mengirim `X-Forwarded-Proto`. Aplikasi mempercayai proxy (`trustProxies`) dan memaksa skema HTTPS di production (`URL::forceScheme`).
