@@ -99,6 +99,75 @@ test('pdf brand header renders absolute local logo paths', function () {
         ->toContain('logo-perbasi.jpg');
 });
 
+test('hiding a logo soft deletes it, keeps its file, and promotes the next primary', function () {
+    $primary = BrandLogo::factory()->create([
+        'slug' => 'hide-primary',
+        'is_primary' => true,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+    $supporting = BrandLogo::factory()->create([
+        'slug' => 'hide-supporting',
+        'is_primary' => false,
+        'is_active' => true,
+        'sort_order' => 2,
+    ]);
+
+    Storage::disk('public')->put($primary->image_path, 'fake-image-bytes');
+
+    $primary->delete();
+
+    expect($primary->refresh()->trashed())->toBeTrue()
+        ->and(Storage::disk('public')->exists($primary->image_path))->toBeTrue()
+        ->and(BrandLogo::query()->count())->toBe(1)
+        ->and(BrandLogo::withTrashed()->count())->toBe(2)
+        ->and($supporting->refresh()->is_primary)->toBeTrue()
+        ->and(BrandingTheme::primaryLogo()?->slug)->toBe('hide-supporting');
+});
+
+test('restoring a logo does not steal the primary spot from another active logo', function () {
+    $first = BrandLogo::factory()->create([
+        'slug' => 'restore-first',
+        'is_primary' => true,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+    $second = BrandLogo::factory()->create([
+        'slug' => 'restore-second',
+        'is_primary' => false,
+        'is_active' => true,
+        'sort_order' => 2,
+    ]);
+
+    $first->delete();
+    expect($second->refresh()->is_primary)->toBeTrue();
+
+    $first->restore();
+
+    expect($first->refresh()->trashed())->toBeFalse()
+        ->and($first->is_primary)->toBeFalse()
+        ->and($second->refresh()->is_primary)->toBeTrue()
+        ->and(BrandingTheme::primaryLogo()?->slug)->toBe('restore-second');
+});
+
+test('force deleting a logo removes both the row and its stored file', function () {
+    $logo = BrandLogo::factory()->create([
+        'slug' => 'force-delete-me',
+        'is_primary' => true,
+        'is_active' => true,
+    ]);
+
+    Storage::disk('public')->put($logo->image_path, 'fake-image-bytes');
+
+    $logo->delete();
+    expect(Storage::disk('public')->exists($logo->image_path))->toBeTrue();
+
+    $logo->forceDelete();
+
+    expect(BrandLogo::withTrashed()->find($logo->id))->toBeNull()
+        ->and(Storage::disk('public')->exists($logo->image_path))->toBeFalse();
+});
+
 test('only super admin can manage brand logos in the admin panel', function () {
     $this->seed(RoleSeeder::class);
 
