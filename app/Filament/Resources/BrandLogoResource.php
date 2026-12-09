@@ -127,8 +127,7 @@ class BrandLogoResource extends Resource
             ->columns([
                 ImageColumn::make('image_path')
                     ->label('Logo')
-                    ->height(40)
-                    ->width(80),
+                    ->imageHeight(40),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->weight('bold')

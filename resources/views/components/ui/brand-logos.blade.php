@@ -12,11 +12,15 @@
         $logos = $logos->take($max);
     }
 
+    // Heights are applied inline so the rendered size never depends on
+    // whether a given CSS bundle (portal vs Filament admin) was compiled
+    // with these utility classes.
     $variant = match ($size) {
-        'sm' => ['primary' => 'h-7', 'other' => 'h-6', 'pad' => 'p-1', 'rounded' => 'rounded-lg', 'label' => 'text-[10px]'],
-        'lg' => ['primary' => 'h-12 sm:h-16', 'other' => 'h-9 sm:h-11', 'pad' => 'p-1.5 sm:p-2', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
-        'xl' => ['primary' => 'h-16 sm:h-20', 'other' => 'h-11 sm:h-14', 'pad' => 'p-2 sm:p-2.5', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
-        default => ['primary' => 'h-10', 'other' => 'h-8', 'pad' => 'p-1.5', 'rounded' => 'rounded-xl', 'label' => 'text-[11px]'],
+        'xs' => ['primary' => '20px', 'other' => '16px', 'pad' => 'p-1', 'rounded' => 'rounded-lg', 'label' => 'text-[10px]'],
+        'sm' => ['primary' => '28px', 'other' => '24px', 'pad' => 'p-1', 'rounded' => 'rounded-lg', 'label' => 'text-[10px]'],
+        'lg' => ['primary' => 'clamp(3rem, 2.5rem + 2vw, 4rem)', 'other' => 'clamp(2.25rem, 2rem + 1.5vw, 2.75rem)', 'pad' => 'p-1.5 sm:p-2', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
+        'xl' => ['primary' => '64px', 'other' => '44px', 'pad' => 'p-2 sm:p-2.5', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
+        default => ['primary' => '40px', 'other' => '32px', 'pad' => 'p-1.5', 'rounded' => 'rounded-xl', 'label' => 'text-[11px]'],
     };
 
     $containerClass = $layout === 'stacked'
@@ -31,16 +35,17 @@
                     <img
                         src="{{ $logo->url }}"
                         alt="{{ $logo->alt_text }}"
-                        class="{{ $logo->is_primary ? $variant['primary'] : $variant['other'] }} w-auto max-w-none object-contain"
+                        style="height: {{ $logo->is_primary ? $variant['primary'] : $variant['other'] }}; width: auto;"
+                        class="w-auto max-w-none object-contain"
                         loading="lazy"
                     />
                 </span>
                 @if ($showLabels)
-                    <span class="{{ $variant['label'] }} font-semibold tracking-tight text-ink-muted leading-tight">{{ $logo->name }}</span>
+                    <span class="{{ $variant['label'] }} font-semibold tracking-tight text-gray-500 dark:text-gray-400 leading-tight">{{ $logo->name }}</span>
                 @endif
             </span>
             @if (! $loop->last && $layout === 'inline')
-                <span class="self-stretch w-px bg-line" aria-hidden="true"></span>
+                <span style="align-self: stretch; width: 1px;" class="bg-black/10 dark:bg-white/15" aria-hidden="true"></span>
             @endif
         @endforeach
     </div>

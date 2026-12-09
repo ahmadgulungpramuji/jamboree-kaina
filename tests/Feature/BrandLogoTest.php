@@ -73,6 +73,22 @@ test('home page displays the seeded kaina and perbasi logos', function () {
         ->assertSee(BrandingTheme::faviconUrl(), false);
 });
 
+test('brand logos carry explicit inline heights independent of compiled css', function () {
+    $this->seed(BrandLogoSeeder::class);
+
+    $small = Blade::render('<x-ui.brand-logos size="sm" />');
+
+    expect($small)
+        ->toContain('style="height: 28px; width: auto;"')
+        ->toContain('style="height: 24px; width: auto;"');
+
+    $extraSmall = Blade::render('<x-ui.brand-logos size="xs" :max="1" />');
+
+    expect($extraSmall)
+        ->toContain('style="height: 20px; width: auto;"')
+        ->not->toContain('logo-perbasi.jpg');
+});
+
 test('pdf brand header renders absolute local logo paths', function () {
     $this->seed(BrandLogoSeeder::class);
 
