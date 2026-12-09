@@ -8,6 +8,7 @@ use App\Actions\VerifyTeam;
 use App\Enums\CompetitionDivision;
 use App\Enums\TeamStatus;
 use App\Filament\Resources\TeamVerificationResource\Pages;
+use App\Filament\Resources\TeamVerificationResource\RelationManagers;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\EligibilityChecker;
@@ -15,10 +16,16 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -69,7 +76,41 @@ class TeamVerificationResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->schema([]);
+        return $schema
+            ->schema([
+                Section::make('Detail Tim & Status Verifikasi')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('team_label')
+                                ->label('Label Tim')
+                                ->placeholder('Contoh: Tim A')
+                                ->maxLength(100),
+                            Select::make('competition_division')
+                                ->label('Divisi Kompetisi')
+                                ->options([
+                                    CompetitionDivision::INVITED->value => CompetitionDivision::INVITED->label(),
+                                    CompetitionDivision::OPEN->value => CompetitionDivision::OPEN->label(),
+                                ])
+                                ->required(),
+                            Select::make('status')
+                                ->label('Status Roster')
+                                ->options(TeamStatus::class)
+                                ->required(),
+                            Toggle::make('needs_review')
+                                ->label('Perlu Tinjauan Khusus'),
+                            TextInput::make('home_color')
+                                ->label('Warna Jersey Home')
+                                ->maxLength(50),
+                            TextInput::make('away_color')
+                                ->label('Warna Jersey Away')
+                                ->maxLength(50),
+                        ]),
+                        Textarea::make('review_reason')
+                            ->label('Catatan Review / Penolakan')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -150,6 +191,7 @@ class TeamVerificationResource extends Resource
                     ->label('Status Tinjauan Khusus'),
             ])
             ->actions([
+                EditAction::make()->label('Edit'),
                 Action::make('inspectEligibility')
                     ->label('Cek Kelayakan')
                     ->icon('heroicon-o-magnifying-glass')
@@ -293,10 +335,18 @@ class TeamVerificationResource extends Resource
             ]);
     }
 
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\PlayersRelationManager::class,
+        ];
+    }
+
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListTeamVerifications::route('/'),
+            'edit' => Pages\EditTeamVerification::route('/{record}/edit'),
         ];
     }
 }

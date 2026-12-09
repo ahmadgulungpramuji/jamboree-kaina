@@ -80,21 +80,13 @@
                             </a>
                         @endif
 
-                        @if ($isDraft)
+                        @if ($isDraft && $playerCount >= $minPlayers)
                             <button
                                 type="button"
-                                @click="window.dispatchEvent(new CustomEvent('open-confirm', {
-                                    detail: {
-                                        title: 'Kunci & Serahkan Roster Tim?',
-                                        message: 'Setelah diserahkan, daftar pemain dan ofisial {{ $selectedTeam->display_name }} akan dikunci untuk proses verifikasi panitia.',
-                                        confirmLabel: 'Ya, Kunci & Serahkan',
-                                        tone: 'accent',
-                                        onConfirm: () => $wire.submitRosterAction({{ $selectedTeam->id }})
-                                    }
-                                }))"
+                                wire:click="setTab('documents')"
                                 class="btn-primary text-xs px-5"
                             >
-                                Kunci &amp; Serahkan Roster
+                                Lanjut ke Berkas Keabsahan (Tahap 3) &rarr;
                             </button>
                         @endif
                     </div>

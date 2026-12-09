@@ -935,7 +935,9 @@ class Dashboard extends Component
             $this->dispatch('toast', type: 'success', message: $msg);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->getMessageBag());
-            $this->dispatch('toast', type: 'error', message: 'Roster belum memenuhi syarat minimum atau validasi kelayakan.');
+            $firstError = $e->validator->errors()->first() ?: 'Roster dan berkas belum memenuhi syarat penyerahan.';
+            session()->flash('error', $firstError);
+            $this->dispatch('toast', type: 'error', message: $firstError);
         }
     }
 
@@ -1228,9 +1230,12 @@ class Dashboard extends Component
      */
     private function computeStepStates(Registration $registration, ?Collection $allDocs = null): array
     {
+        $registration->loadMissing(['teams.category', 'teams.players']);
         $allDocs ??= $this->collectAllDocuments($registration);
 
         $loiDone = $registration->status !== RegistrationStatus::DRAFT && $registration->teams->isNotEmpty();
+        $rosterReadyForDocuments = $loiDone
+            && $registration->teams->every(fn (Team $t): bool => $t->players->count() >= max(1, (int) ($t->category?->min_players ?? 1)));
         $rosterDone = $loiDone
             && $registration->teams->every(fn (Team $t): bool => $t->status !== TeamStatus::DRAFT);
         $docsDone = $rosterDone && $allDocs->isNotEmpty();
@@ -1242,7 +1247,7 @@ class Dashboard extends Component
             'docs_done' => $docsDone,
             'payment_done' => $paymentDone,
             'roster_locked' => ! $loiDone,
-            'documents_locked' => ! $rosterDone,
+            'documents_locked' => ! $rosterReadyForDocuments,
             'summary_locked' => ! $docsDone,
             'completed' => (int) $loiDone + (int) $rosterDone + (int) $docsDone + (int) $paymentDone,
         ];
@@ -1265,8 +1270,8 @@ class Dashboard extends Component
 
         $msg = match ($step) {
             'roster' => 'Selesaikan dan simpan Tahap 1 (Konfirmasi LOI) terlebih dahulu sebelum mengisi roster.',
-            'documents' => 'Kunci semua susunan pemain di Tahap 2 (Roster Tim) terlebih dahulu sebelum mengunggah berkas.',
-            default => 'Unggah berkas keabsahan di Tahap 3 terlebih dahulu sebelum mengakses ringkasan & pembayaran.',
+            'documents' => 'Lengkapi jumlah pemain minimal pada semua tim di Tahap 2 (Roster Tim) terlebih dahulu sebelum mengunggah berkas.',
+            default => 'Unggah berkas keabsahan dan serahkan roster di Tahap 3 terlebih dahulu sebelum mengakses ringkasan & pembayaran.',
         };
 
         session()->flash('error', $msg);

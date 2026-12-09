@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 use App\Enums\UserRole;
 use App\Filament\Pages\BillSimulation;
+use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\SystemSettings;
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\DiscountRuleResource;
 use App\Filament\Resources\DocumentTemplateResource;
 use App\Filament\Resources\PaymentAccountResource;
+use App\Filament\Resources\RegistrationResource;
 use App\Filament\Resources\SchoolResource;
 use App\Filament\Resources\ServicePackageResource;
+use App\Filament\Resources\TeamVerificationResource;
 use App\Filament\Resources\TournamentResource;
 use App\Models\Category;
 use App\Models\Registration;
@@ -35,6 +38,7 @@ test('super admin can access all admin foundation resources and simulation', fun
 
     $this->actingAs($admin, 'admin');
 
+    $this->get(Dashboard::getUrl())->assertSuccessful()->assertSee('Antrian Verifikasi Tim');
     $this->get(TournamentResource::getUrl('index'))->assertSuccessful();
     $this->get(CategoryResource::getUrl('index'))->assertSuccessful();
     $this->get(SchoolResource::getUrl('index'))->assertSuccessful();
@@ -43,6 +47,8 @@ test('super admin can access all admin foundation resources and simulation', fun
     $this->get(DocumentTemplateResource::getUrl('index'))->assertSuccessful();
     $this->get(BillSimulation::getUrl())->assertSuccessful();
     $this->get(SystemSettings::getUrl())->assertSuccessful();
+    $this->get(RegistrationResource::getUrl('index'))->assertSuccessful();
+    $this->get(TeamVerificationResource::getUrl('index'))->assertSuccessful();
 });
 
 test('committee cannot access system settings and bill simulation pages', function () {
@@ -150,6 +156,7 @@ test('super admin has full control while committee is restricted on service pack
 
     // Super Admin
     $this->actingAs($superAdmin, 'admin');
+    $this->get(TeamVerificationResource::getUrl('edit', ['record' => $team]))->assertSuccessful();
     expect(SystemSettings::canAccess())->toBeTrue()
         ->and(ServicePackageResource::canCreate())->toBeTrue()
         ->and(ServicePackageResource::canEdit($servicePackage))->toBeTrue()

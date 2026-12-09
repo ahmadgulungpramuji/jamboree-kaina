@@ -2,7 +2,7 @@
     @if ($stepLocks['documents'] ?? false)
         <x-ui.empty-state
             title="Tahap 3 Terkunci"
-            description="Selesaikan dan kunci seluruh susunan pemain (roster) pada Tahap 2 terlebih dahulu sebelum mengunggah berkas keabsahan."
+            description="Lengkapi jumlah pemain minimal pada semua tim di Tahap 2 terlebih dahulu sebelum mengunggah berkas keabsahan."
         >
             <x-slot:icon>
                 <svg class="h-5 w-5 text-ink-subtle" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -299,6 +299,74 @@
                 @endforeach
             </div>
         @endif
+    </section>
+
+    {{-- Submit & Lock Roster + Documents per Team --}}
+    <section class="surface-card rounded-[20px] p-5 sm:p-6 space-y-4">
+        <div class="border-b border-line pb-3">
+            <h3 class="text-base font-bold text-ink">Penyerahan Roster &amp; Berkas ke Panitia</h3>
+            <p class="text-xs text-ink-muted mt-1">
+                Pastikan seluruh pemain di setiap tim sudah mengunggah <strong>Akta Kelahiran</strong> dan <strong>Rapor / Kartu NISN</strong> sebelum mengunci dan menyerahkan ke panitia.
+            </p>
+        </div>
+
+        @if ($errors->has('documents') || $errors->has('players') || $errors->has('officials') || $errors->has('jersey_number') || $errors->has('nisn') || $errors->has('eligibility') || $errors->has('deadline'))
+            <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300 space-y-1" role="alert">
+                @error('documents') <div>&bull; {{ $message }}</div> @enderror
+                @error('players') <div>&bull; {{ $message }}</div> @enderror
+                @error('officials') <div>&bull; {{ $message }}</div> @enderror
+                @error('jersey_number') <div>&bull; {{ $message }}</div> @enderror
+                @error('nisn') <div>&bull; {{ $message }}</div> @enderror
+                @error('eligibility') <div>&bull; {{ $message }}</div> @enderror
+                @error('deadline') <div>&bull; {{ $message }}</div> @enderror
+            </div>
+        @endif
+
+        <div class="divide-y divide-line">
+            @foreach ($registration->teams as $t)
+                @php
+                    $totalPlayers = $t->players->count();
+                    $completePlayers = $t->players->filter(function ($p): bool {
+                        $types = $p->documents->pluck('type')->all();
+
+                        return in_array(App\Enums\DocumentType::BIRTH_CERT, $types, true)
+                            && in_array(App\Enums\DocumentType::REPORT_CARD, $types, true);
+                    })->count();
+                    $allReady = $totalPlayers > 0 && $completePlayers === $totalPlayers;
+                @endphp
+                <div class="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm text-ink">{{ $t->display_name }}</span>
+                            <x-ui.badge :tone="$t->status === App\Enums\TeamStatus::DRAFT ? 'warning' : 'success'" :dot="true">
+                                {{ $t->status->label() }}
+                            </x-ui.badge>
+                        </div>
+                        <p class="text-xs text-ink-muted mt-1 tabular-nums">
+                            Kelengkapan berkas wajib pemain: <strong class="{{ $allReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">{{ $completePlayers }} / {{ $totalPlayers }} pemain</strong>
+                        </p>
+                    </div>
+
+                    @if ($t->status === App\Enums\TeamStatus::DRAFT)
+                        <button
+                            type="button"
+                            @click="window.dispatchEvent(new CustomEvent('open-confirm', {
+                                detail: {
+                                    title: 'Kunci & Serahkan Roster + Berkas?',
+                                    message: 'Setelah diserahkan, susunan pemain dan berkas {{ $t->display_name }} akan dikunci untuk proses verifikasi panitia.',
+                                    confirmLabel: 'Ya, Kunci & Serahkan',
+                                    tone: 'accent',
+                                    onConfirm: () => $wire.submitRosterAction({{ $t->id }})
+                                }
+                            }))"
+                            class="btn-primary text-xs px-5 shrink-0"
+                        >
+                            Kunci &amp; Serahkan ke Panitia
+                        </button>
+                    @endif
+                </div>
+            @endforeach
+        </div>
     </section>
     @endif
 </div>

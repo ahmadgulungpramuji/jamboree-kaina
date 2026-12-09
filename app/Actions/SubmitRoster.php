@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\DocumentType;
 use App\Enums\EligibilityStrictness;
 use App\Enums\TeamStatus;
 use App\Models\Player;
@@ -17,6 +18,7 @@ class SubmitRoster
      */
     public function execute(Team $team): Team
     {
+        $team->loadMissing(['players.documents', 'category', 'registration.tournament']);
         $category = $team->category;
         $tournament = $team->registration->tournament;
 
@@ -90,6 +92,33 @@ class SubmitRoster
                 $ageViolationReason = "Pemain {$player->full_name} lahir setelah batas usia ({$category->max_birth_date->format('d/m/Y')}).";
                 break;
             }
+        }
+
+        $missingDocMessages = [];
+        foreach ($players as $player) {
+            $uploadedTypes = $player->documents->pluck('type')->all();
+            $missing = [];
+            if (! in_array(DocumentType::BIRTH_CERT, $uploadedTypes, true)) {
+                $missing[] = 'Akta Kelahiran';
+            }
+            if (! in_array(DocumentType::REPORT_CARD, $uploadedTypes, true)) {
+                $missing[] = 'Rapor / Kartu NISN';
+            }
+
+            if ($missing !== []) {
+                $missingDocMessages[] = sprintf(
+                    '#%d %s (%s)',
+                    $player->jersey_number,
+                    $player->full_name,
+                    implode(' & ', $missing)
+                );
+            }
+        }
+
+        if ($missingDocMessages !== []) {
+            throw ValidationException::withMessages([
+                'documents' => 'Berkas wajib belum lengkap untuk pemain: '.implode(', ', $missingDocMessages).'. Silakan lengkapi di Tahap 3 sebelum mengunci & menyerahkan.',
+            ]);
         }
 
         if ($ageViolation) {

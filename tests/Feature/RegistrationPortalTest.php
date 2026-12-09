@@ -18,6 +18,7 @@ use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
 use App\Livewire\Portal\Dashboard;
 use App\Models\Category;
+use App\Models\Document;
 use App\Models\Player;
 use App\Models\Registration;
 use App\Models\School;
@@ -134,14 +135,27 @@ test('submit roster flags team for review when eligibility strictness is warn', 
     ]);
 
     // 2 valid players, 1 overage player born in 2007
-    Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']);
-    Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']);
-    Player::factory()->create([
+    $p1 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']);
+    $p2 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']);
+    $p3 = Player::factory()->create([
         'team_id' => $team->id,
         'full_name' => 'Senior Player',
         'jersey_number' => 3,
         'birth_date' => '2007-01-01',
     ]);
+
+    foreach ([$p1, $p2, $p3] as $player) {
+        Document::factory()->create([
+            'documentable_type' => Player::class,
+            'documentable_id' => $player->id,
+            'type' => DocumentType::BIRTH_CERT,
+        ]);
+        Document::factory()->create([
+            'documentable_type' => Player::class,
+            'documentable_id' => $player->id,
+            'type' => DocumentType::REPORT_CARD,
+        ]);
+    }
 
     $action = app(SubmitRoster::class);
     $lockedTeam = $action->execute($team);
@@ -149,6 +163,40 @@ test('submit roster flags team for review when eligibility strictness is warn', 
     expect($lockedTeam->status)->toBe(TeamStatus::ROSTER_SUBMITTED)
         ->and($lockedTeam->needs_review)->toBeTrue()
         ->and($lockedTeam->review_reason)->toContain('Senior Player');
+});
+
+test('submit roster rejects submission when any player is missing mandatory documents', function () {
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'min_players' => 2,
+        'max_players' => 12,
+    ]);
+
+    $registration = Registration::factory()->create(['tournament_id' => $tournament->id]);
+    $team = Team::factory()->create([
+        'registration_id' => $registration->id,
+        'category_id' => $category->id,
+        'status' => TeamStatus::DRAFT,
+    ]);
+
+    $p1 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1]);
+    $p2 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'full_name' => 'Budi Tanpa Berkas']);
+
+    Document::factory()->create([
+        'documentable_type' => Player::class,
+        'documentable_id' => $p1->id,
+        'type' => DocumentType::BIRTH_CERT,
+    ]);
+    Document::factory()->create([
+        'documentable_type' => Player::class,
+        'documentable_id' => $p1->id,
+        'type' => DocumentType::REPORT_CARD,
+    ]);
+
+    $action = app(SubmitRoster::class);
+
+    expect(fn () => $action->execute($team))->toThrow(ValidationException::class);
 });
 
 test('private document upload stores file in private disk with policy protection', function () {
