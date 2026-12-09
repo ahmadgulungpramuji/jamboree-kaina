@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Actions\ResolveInvitationSchool;
 use App\Enums\CommunicationChannel;
 use App\Enums\InvitationStatus;
 use App\Enums\SeedingPot;
@@ -26,6 +27,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -59,11 +61,32 @@ class InvitationResource extends Resource
                                 ->relationship('tournament', 'name')
                                 ->label('Turnamen')
                                 ->required(),
+                            Select::make('school_jenis_filter')
+                                ->label('Filter Jenjang Sekolah')
+                                ->options([
+                                    '' => 'Semua Jenjang',
+                                    'SD' => 'SD',
+                                    'SMP' => 'SMP',
+                                    'SMA' => 'SMA',
+                                ])
+                                ->default('')
+                                ->live()
+                                ->dehydrated(false)
+                                ->helperText('Menyaring hasil pencarian API Kemendikbud, sama seperti di LOI.'),
                             Select::make('school_id')
-                                ->relationship('school', 'name')
                                 ->label('Sekolah Tujuan')
                                 ->searchable()
-                                ->required(),
+                                ->required()
+                                ->placeholder('Ketik minimal 3 huruf nama sekolah atau NPSN...')
+                                ->helperText('Sama seperti pencarian LOI: data dari API Kemendikbud digabung database sekolah lokal. Sekolah yang baru dari API akan dibuat otomatis saat undangan disimpan.')
+                                ->getSearchResultsUsing(fn (string $search, Get $get): array => app(ResolveInvitationSchool::class)->search(
+                                    $search,
+                                    filled($jenis = $get('school_jenis_filter')) ? (string) $jenis : null,
+                                ))
+                                ->getOptionLabelUsing(fn (mixed $value): ?string => app(ResolveInvitationSchool::class)->optionLabel(
+                                    is_string($value) || is_int($value) ? $value : null,
+                                ))
+                                ->getOptionLabelsUsing(fn (array $values): array => app(ResolveInvitationSchool::class)->optionLabels($values)),
                             TextInput::make('letter_number')
                                 ->label('Nomor Surat Resmi')
                                 ->placeholder('001/BJKI-IND/XI/2026')
