@@ -86,7 +86,7 @@ test('redesigned public and auth pages render with branding tokens and without a
         ->assertDontSee('/admin');
 });
 
-test('home hero stacks the date above the venue with enlarged brand logos instead of an accent pill', function () {
+test('home page stacks the date above the venue, drops the accent pill, and enlarges brand logos', function () {
     Storage::fake('public');
     $this->seed(BrandLogoSeeder::class);
 
@@ -113,7 +113,10 @@ test('home hero stacks the date above the venue with enlarged brand logos instea
     expect($content)
         ->not->toContain('rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-5 bg-accent-soft')
         // The hero logos render at the enlarged 2xl size.
-        ->toContain('height: clamp(4.5rem, 4rem + 2vw, 5.5rem)');
+        ->toContain('height: clamp(4.5rem, 4rem + 2vw, 5.5rem)')
+        // The footer logos render at the md size instead of the old sm size.
+        ->toContain('height: 40px; width: auto;')
+        ->toContain('height: 32px; width: auto;');
 });
 
 test('livewire portal dashboard supports live pricing, service steppers, and document filter', function () {

@@ -304,7 +304,7 @@
 
     <footer class="border-t border-line bg-surface py-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))]">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-muted">
-            <x-ui.brand-logos size="sm" tone="muted" />
+            <x-ui.brand-logos size="md" tone="muted" />
             <p>&copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia. Seluruh hak cipta dilindungi.</p>
             <div class="flex flex-wrap items-center gap-4">
                 <a href="{{ route('schedule.index') }}" class="hover:text-ink transition">Jadwal &amp; Klasemen</a>
