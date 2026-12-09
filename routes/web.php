@@ -50,6 +50,7 @@ Route::middleware([EnsureRegistrant::class, 'throttle:120,1'])->prefix('portal/l
 
 Route::middleware(['auth:admin,web', 'throttle:60,1'])->group(function () {
     Route::get('/dokumen/{document}', [DocumentDownloadController::class, 'download'])->name('documents.download');
+    Route::get('/dokumen/{document}/preview', [DocumentDownloadController::class, 'preview'])->name('documents.preview');
     Route::get('/invoice/{invoice}/pdf', [InvoiceDownloadController::class, 'downloadPdf'])->name('invoices.pdf');
     Route::get('/pendaftaran/{registration}/loi-pdf', [LoiDownloadController::class, 'downloadPdf'])->name('registrations.loi_pdf');
     Route::get('/tim/{team}/roster-pdf', [RosterDownloadController::class, 'downloadPdf'])->name('teams.roster_pdf');

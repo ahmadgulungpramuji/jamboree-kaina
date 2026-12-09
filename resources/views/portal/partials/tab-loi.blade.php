@@ -457,7 +457,7 @@
                             x-model="searchQuery"
                             @input="queueSearch()"
                             class="input-field pr-20"
-                            placeholder="Ketik minimal 3 huruf nama sekolah atau 8 digit NPSN (mis. SMAN 1 Indramayu)..."
+                            placeholder="SMAN 1 INDRAMAYU"
                         >
                         <div class="absolute inset-y-0 right-3 flex items-center gap-2">
                             <span x-show="searching" class="text-[11px] font-medium text-accent">Mencari...</span>
@@ -473,7 +473,7 @@
                     </div>
 
                     <p class="text-[11px] text-ink-muted">
-                        Ketik minimal 3 huruf nama sekolah (contoh: <span class="font-medium text-ink">SMAN 1 Indramayu</span> atau <span class="font-medium text-ink">BPK Penabur</span>) atau 8 digit NPSN. Untuk instansi gabungan (SD/SMP/SMA), Anda dapat mengedit nama dan mengosongkan NPSN setelahnya.
+                    Ketik minimal 3 huruf nama sekolah atau 8 digit NPSN (mis. SMAN 1 SINDANG)...
                     </p>
 
                     <div x-show="searchResults.length > 0" class="mt-2 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface divide-y divide-line">

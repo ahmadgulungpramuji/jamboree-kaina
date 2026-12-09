@@ -29,6 +29,8 @@ class SubmitRoster
             ]);
         }
 
+        $team->loadMissing('players.documents');
+
         $players = $team->players;
         $playerCount = $players->count();
 
@@ -41,6 +43,21 @@ class SubmitRoster
         if ($playerCount > $category->max_players) {
             throw ValidationException::withMessages([
                 'players' => sprintf('Jumlah pemain melebihi batas maksimal %d orang.', $category->max_players),
+            ]);
+        }
+
+        // Every submitted player must have a profile photo.
+        $missingPhotoPlayers = $players
+            ->filter(fn (Player $player): bool => ! $player->documents->contains('type', DocumentType::PHOTO))
+            ->map(fn (Player $player): string => sprintf('#%d %s', $player->jersey_number, $player->full_name))
+            ->all();
+
+        if ($missingPhotoPlayers !== []) {
+            throw ValidationException::withMessages([
+                'players' => sprintf(
+                    'Foto profil belum diunggah untuk: %s. Lengkapi foto setiap pemain sebelum mengunci roster.',
+                    implode(', ', $missingPhotoPlayers),
+                ),
             ]);
         }
 

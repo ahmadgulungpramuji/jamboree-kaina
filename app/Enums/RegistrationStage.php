@@ -83,7 +83,7 @@ enum RegistrationStage: string
             }
 
             $players = $team->players;
-            $minPlayers = max(1, (int) ($team->category?->min_players ?? 1));
+            $minPlayers = max(1, (int) $team->category->min_players);
             if ($players->count() < $minPlayers) {
                 return false;
             }

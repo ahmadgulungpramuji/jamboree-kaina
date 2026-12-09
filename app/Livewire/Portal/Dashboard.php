@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
+use App\Actions\StorePlayerPhoto;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
@@ -35,6 +36,7 @@ use App\Models\User;
 use App\Services\PricingService;
 use App\Services\PublicSchoolRegionService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -155,6 +157,15 @@ class Dashboard extends Component
     public ?string $player_position = null;
 
     public bool $player_is_loan = false;
+
+    #[Validate('nullable|file|image|mimes:jpg,jpeg,png|max:2048')]
+    public mixed $player_photo = null;
+
+    // Player Photo Sheet Fields
+    public ?int $photoTargetPlayerId = null;
+
+    #[Validate('nullable|file|image|mimes:jpg,jpeg,png|max:2048')]
+    public mixed $playerPhotoFile = null;
 
     // Official Form Fields
     public string $official_role = OfficialRole::HEAD_COACH->value;
@@ -721,7 +732,7 @@ class Dashboard extends Component
         }
     }
 
-    public function addPlayer(): void
+    public function addPlayer(StorePlayerPhoto $photoStore): void
     {
         if (! $this->ensureStepUnlocked('roster')) {
             return;
@@ -770,6 +781,7 @@ class Dashboard extends Component
             'player_jersey_number' => 'required|integer|min:0|max:99',
             'player_position' => 'nullable|string',
             'player_is_loan' => 'boolean',
+            'player_photo' => 'nullable|file|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'player_full_name.required' => 'Nama lengkap pemain wajib diisi.',
             'player_nisn.required' => 'NISN wajib diisi.',
@@ -777,6 +789,9 @@ class Dashboard extends Component
             'player_birth_date.required' => 'Tanggal lahir wajib diisi.',
             'player_grade.required' => 'Kelas wajib diisi.',
             'player_jersey_number.required' => 'Nomor punggung wajib diisi.',
+            'player_photo.image' => 'Foto profil harus berupa gambar JPG atau PNG.',
+            'player_photo.mimes' => 'Foto profil harus berupa JPG atau PNG.',
+            'player_photo.max' => 'Ukuran foto profil maksimal 2 MB.',
         ]);
 
         // Check if jersey number already taken in this team
@@ -802,7 +817,7 @@ class Dashboard extends Component
 
         $positionEnum = $this->player_position ? PlayerPosition::tryFrom($this->player_position) : null;
 
-        $team->players()->create([
+        $player = $team->players()->create([
             'full_name' => $this->player_full_name,
             'nisn' => $this->player_nisn,
             'birth_place' => $this->player_birth_place,
@@ -813,6 +828,12 @@ class Dashboard extends Component
             'is_loan_player' => $this->player_is_loan,
         ]);
 
+        // Profile photo is optional on input; it only becomes mandatory
+        // when the roster is locked (enforced in SubmitRoster).
+        if ($this->player_photo instanceof UploadedFile) {
+            $photoStore->execute($player, $this->player_photo);
+        }
+
         $this->reset([
             'player_full_name',
             'player_nisn',
@@ -822,6 +843,7 @@ class Dashboard extends Component
             'player_jersey_number',
             'player_position',
             'player_is_loan',
+            'player_photo',
         ]);
 
         $msg = 'Pemain berhasil ditambahkan.';
@@ -830,7 +852,7 @@ class Dashboard extends Component
         $this->dispatch('close-sheet', name: 'add-player');
     }
 
-    public function deletePlayer(int $playerId): void
+    public function deletePlayer(int $playerId, StorePlayerPhoto $photoStore): void
     {
         if (! $this->ensureStepUnlocked('roster')) {
             return;
@@ -841,10 +863,102 @@ class Dashboard extends Component
             return;
         }
 
+        // Remove the stored photo file so it does not become orphaned.
+        $photoStore->remove($player);
+
         $player->delete();
         $msg = 'Pemain berhasil dihapus.';
         session()->flash('success', $msg);
         $this->dispatch('toast', type: 'success', message: $msg);
+    }
+
+    public function openPhotoSheet(int $playerId): void
+    {
+        $this->photoTargetPlayerId = $playerId;
+        $this->reset('playerPhotoFile');
+        $this->dispatch('open-sheet', name: 'player-photo');
+    }
+
+    public function savePlayerPhoto(StorePlayerPhoto $photoStore): void
+    {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
+        $this->validate([
+            'photoTargetPlayerId' => 'required|integer',
+            'playerPhotoFile' => 'required|file|image|mimes:jpg,jpeg,png|max:2048',
+        ], [
+            'playerPhotoFile.required' => 'Pilih foto profil pemain terlebih dahulu.',
+            'playerPhotoFile.image' => 'Foto profil harus berupa gambar JPG atau PNG.',
+            'playerPhotoFile.mimes' => 'Foto profil harus berupa JPG atau PNG.',
+            'playerPhotoFile.max' => 'Ukuran foto profil maksimal 2 MB.',
+        ]);
+
+        $player = $this->findEditablePlayer($this->photoTargetPlayerId);
+        if ($player === null) {
+            return;
+        }
+
+        if ($this->playerPhotoFile instanceof UploadedFile) {
+            $photoStore->execute($player, $this->playerPhotoFile);
+        }
+
+        $this->reset(['photoTargetPlayerId', 'playerPhotoFile']);
+        $msg = 'Foto profil pemain berhasil disimpan.';
+        session()->flash('success', $msg);
+        $this->dispatch('toast', type: 'success', message: $msg);
+        $this->dispatch('close-sheet', name: 'player-photo');
+    }
+
+    public function removePlayerPhoto(StorePlayerPhoto $photoStore, ?int $playerId = null): void
+    {
+        if (! $this->ensureStepUnlocked('roster')) {
+            return;
+        }
+
+        $player = $this->findEditablePlayer($playerId ?? $this->photoTargetPlayerId);
+        if ($player === null) {
+            return;
+        }
+
+        $photoStore->remove($player);
+        $this->reset(['photoTargetPlayerId', 'playerPhotoFile']);
+        $msg = 'Foto profil pemain berhasil dihapus.';
+        session()->flash('success', $msg);
+        $this->dispatch('toast', type: 'success', message: $msg);
+        $this->dispatch('close-sheet', name: 'player-photo');
+    }
+
+    private function findEditablePlayer(?int $playerId): ?Player
+    {
+        if ($playerId === null) {
+            $this->addError('photoTargetPlayerId', 'Pilih pemain terlebih dahulu.');
+
+            return null;
+        }
+
+        $player = Player::query()
+            ->whereHas('team', fn ($q) => $q->where('registration_id', $this->registrationId))
+            ->find($playerId);
+
+        if ($player === null) {
+            $msg = 'Pemain tidak ditemukan.';
+            session()->flash('error', $msg);
+            $this->dispatch('toast', type: 'error', message: $msg);
+
+            return null;
+        }
+
+        if ($player->team->status !== TeamStatus::DRAFT) {
+            $msg = 'Susunan pemain tim ini sudah dikunci.';
+            session()->flash('error', $msg);
+            $this->dispatch('toast', type: 'error', message: $msg);
+
+            return null;
+        }
+
+        return $player;
     }
 
     public function addOfficial(): void
@@ -960,7 +1074,8 @@ class Dashboard extends Component
         ]);
 
         $docType = DocumentType::tryFrom($this->uploadDocType);
-        if (! $docType) {
+        if (! $docType || $docType === DocumentType::PHOTO) {
+            // Profile photos are managed in the roster step (step 2), not here.
             $this->addError('uploadDocType', 'Tipe dokumen tidak valid.');
 
             return;
@@ -1212,7 +1327,10 @@ class Dashboard extends Component
             }
         }
 
-        return $allDocs;
+        // Player profile photos belong to the roster step, not the
+        // documents step: exclude them so they neither appear in the
+        // documents list nor mark step 3 as completed.
+        return $allDocs->reject(fn (Document $doc): bool => $doc->type === DocumentType::PHOTO)->values();
     }
 
     /**

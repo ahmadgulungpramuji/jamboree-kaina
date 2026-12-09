@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Actions\StorePlayerPhoto;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
@@ -134,25 +135,28 @@ test('submit roster flags team for review when eligibility strictness is warn', 
         'status' => TeamStatus::DRAFT,
     ]);
 
-    // 2 valid players, 1 overage player born in 2007
-    $p1 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']);
-    $p2 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']);
-    $p3 = Player::factory()->create([
-        'team_id' => $team->id,
-        'full_name' => 'Senior Player',
-        'jersey_number' => 3,
-        'birth_date' => '2007-01-01',
-    ]);
+    // 2 valid players, 1 overage player born in 2007 (all with profile photos and mandatory docs)
+    $warnPlayers = [
+        Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']),
+        Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']),
+        Player::factory()->create([
+            'team_id' => $team->id,
+            'full_name' => 'Senior Player',
+            'jersey_number' => 3,
+            'birth_date' => '2007-01-01',
+        ]),
+    ];
 
-    foreach ([$p1, $p2, $p3] as $player) {
+    foreach ($warnPlayers as $warnPlayer) {
+        app(StorePlayerPhoto::class)->execute($warnPlayer, UploadedFile::fake()->image("warn{$warnPlayer->jersey_number}.jpg"));
         Document::factory()->create([
             'documentable_type' => Player::class,
-            'documentable_id' => $player->id,
+            'documentable_id' => $warnPlayer->id,
             'type' => DocumentType::BIRTH_CERT,
         ]);
         Document::factory()->create([
             'documentable_type' => Player::class,
-            'documentable_id' => $player->id,
+            'documentable_id' => $warnPlayer->id,
             'type' => DocumentType::REPORT_CARD,
         ]);
     }
@@ -182,6 +186,9 @@ test('submit roster rejects submission when any player is missing mandatory docu
 
     $p1 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1]);
     $p2 = Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'full_name' => 'Budi Tanpa Berkas']);
+
+    app(StorePlayerPhoto::class)->execute($p1, UploadedFile::fake()->image('p1.jpg'));
+    app(StorePlayerPhoto::class)->execute($p2, UploadedFile::fake()->image('p2.jpg'));
 
     Document::factory()->create([
         'documentable_type' => Player::class,
