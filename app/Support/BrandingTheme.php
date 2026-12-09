@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\BrandLogo;
 use App\Models\Setting;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -12,6 +14,8 @@ use Throwable;
 final class BrandingTheme
 {
     private const CACHE_KEY = 'branding_theme.current';
+
+    private const LOGOS_CACHE_KEY = 'branding_theme.logos';
 
     private const DEFAULT_ACCENT = '#EA580C';
 
@@ -66,6 +70,110 @@ final class BrandingTheme
         return null;
     }
 
+    /**
+     * Get active brand logos ordered for display.
+     *
+     * @return Collection<int, BrandLogo>
+     */
+    public static function logos(): Collection
+    {
+        try {
+            /** @var Collection<int, BrandLogo> $resolved */
+            $resolved = Cache::remember(self::LOGOS_CACHE_KEY, 300, static fn (): Collection => BrandLogo::query()
+                ->active()
+                ->ordered()
+                ->get());
+
+            return $resolved;
+        } catch (Throwable) {
+            return new Collection;
+        }
+    }
+
+    /**
+     * Get the primary brand logo, falling back to the first active logo.
+     */
+    public static function primaryLogo(): ?BrandLogo
+    {
+        $logos = self::logos();
+
+        return $logos->firstWhere('is_primary', true) ?? $logos->first();
+    }
+
+    /**
+     * Get the public URL of the primary brand logo (falls back to the legacy setting).
+     */
+    public static function primaryLogoUrl(): ?string
+    {
+        return self::primaryLogo()?->url ?? self::logoUrl();
+    }
+
+    /**
+     * Get public URLs of all active brand logos.
+     *
+     * @return list<string>
+     */
+    public static function logoUrls(): array
+    {
+        /** @var list<string> $urls */
+        $urls = self::logos()
+            ->map(static fn (BrandLogo $logo): ?string => $logo->url)
+            ->filter()
+            ->values()
+            ->all();
+
+        return $urls;
+    }
+
+    /**
+     * Get absolute local paths of active brand logos (for PDF rendering).
+     *
+     * @return list<string>
+     */
+    public static function logoPaths(): array
+    {
+        /** @var list<string> $paths */
+        $paths = self::logos()
+            ->map(static fn (BrandLogo $logo): ?string => $logo->absolute_path)
+            ->filter(static fn (?string $path): bool => $path !== null && $path !== '' && is_file($path))
+            ->values()
+            ->all();
+
+        return $paths;
+    }
+
+    /**
+     * Get the favicon URL generated from the primary logo, with a static fallback.
+     */
+    public static function faviconUrl(): string
+    {
+        try {
+            if (Storage::disk('public')->exists('branding/favicons/favicon-32.png')) {
+                return Storage::disk('public')->url('branding/favicons/favicon-32.png');
+            }
+        } catch (Throwable) {
+            // Fall through to the static asset.
+        }
+
+        return asset('images/brand/favicon-32.png');
+    }
+
+    /**
+     * Get the Apple touch icon URL generated from the primary logo, with a static fallback.
+     */
+    public static function appleTouchIconUrl(): string
+    {
+        try {
+            if (Storage::disk('public')->exists('branding/favicons/apple-touch-icon.png')) {
+                return Storage::disk('public')->url('branding/favicons/apple-touch-icon.png');
+            }
+        } catch (Throwable) {
+            // Fall through to the static asset.
+        }
+
+        return asset('images/brand/apple-touch-icon.png');
+    }
+
     public static function meetsContrastRequirement(string $hex): bool
     {
         $trimmed = strtoupper(trim($hex));
@@ -91,6 +199,7 @@ final class BrandingTheme
     {
         try {
             Cache::forget(self::CACHE_KEY);
+            Cache::forget(self::LOGOS_CACHE_KEY);
         } catch (Throwable) {
             // Ignore cache driver issues outside runtime
         }
