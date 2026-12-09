@@ -8,15 +8,7 @@
         "framework"
     ],
     "license": "MIT",
-    "repositories": [
-        {
-            "type": "path",
-            "url": "local-packages/phpstan",
-            "options": {
-                "symlink": false
-            }
-        }
-    ],
+    
     "require": {
         "php": "^8.3",
         "barryvdh/laravel-dompdf": "*",

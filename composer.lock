@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bc8b025f5665439cdb2749ae8a56a0e7",
+    "content-hash": "ba2ac06906f9c7b20ccc6dbf0854d036",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -13090,16 +13090,12 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.3.7",
-            "source": {
-                "type": "",
-                "url": "",
-                "reference": ""
-            },
+            "version": "2.4.0",
             "dist": {
-                "type": "path",
-                "url": "C:/project/local-packages/phpstan",
-                "reference": "f541cb94f510ec0770c05ea75639f812b5e5e040"
+                "type": "zip",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "shasum": ""
             },
             "require": {
                 "php": "^7.4|^8.0"
@@ -13117,6 +13113,7 @@
                     "bootstrap.php"
                 ]
             },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -13137,16 +13134,23 @@
                 "static analysis"
             ],
             "support": {
-                "issues": "https://github.com/phpstan/phpstan/issues",
-                "forum": "https://github.com/phpstan/phpstan/discussions",
-                "source": "https://github.com/phpstan/phpstan-src",
                 "docs": "https://phpstan.org/user-guide/getting-started",
-                "security": "https://github.com/phpstan/phpstan/security/policy"
+                "forum": "https://github.com/phpstan/phpstan/discussions",
+                "issues": "https://github.com/phpstan/phpstan/issues",
+                "security": "https://github.com/phpstan/phpstan/security/policy",
+                "source": "https://github.com/phpstan/phpstan-src"
             },
-            "transport-options": {
-                "symlink": false,
-                "relative": false
-            }
+            "funding": [
+                {
+                    "url": "https://github.com/ondrejmirtes",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/phpstan",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-12-04T09:27:29+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",

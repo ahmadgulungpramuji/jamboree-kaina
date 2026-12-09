@@ -10,6 +10,7 @@ use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -64,6 +65,24 @@ class DocumentTemplateResource extends Resource
                             Toggle::make('is_active')
                                 ->label('Status Aktif')
                                 ->default(true),
+                        ]),
+                        Grid::make(2)->schema([
+                            FileUpload::make('letterhead_path')
+                                ->label('Gambar Kop Surat')
+                                ->disk('public')
+                                ->directory('document-templates/letterheads')
+                                ->image()
+                                ->maxSize(2048)
+                                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                                ->helperText('Opsional. Gambar kop surat di bagian atas PDF (PNG/JPG/WEBP, maks. 2 MB).'),
+                            FileUpload::make('signature_path')
+                                ->label('Gambar Tanda Tangan / Stempel')
+                                ->disk('public')
+                                ->directory('document-templates/signatures')
+                                ->image()
+                                ->maxSize(2048)
+                                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                                ->helperText('Opsional. Gambar tanda tangan/stempel panitia untuk PDF (PNG/JPG/WEBP, maks. 2 MB).'),
                         ]),
                         Textarea::make('body')
                             ->label('Isi Dokumen')

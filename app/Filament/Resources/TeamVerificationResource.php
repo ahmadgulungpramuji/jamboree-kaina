@@ -9,11 +9,13 @@ use App\Enums\CompetitionDivision;
 use App\Enums\TeamStatus;
 use App\Filament\Resources\TeamVerificationResource\Pages;
 use App\Models\Team;
+use App\Models\User;
 use App\Services\EligibilityChecker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -23,8 +25,10 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class TeamVerificationResource extends Resource
@@ -55,6 +59,12 @@ class TeamVerificationResource extends Resource
     public static function getNavigationBadgeColor(): string|array|null
     {
         return 'warning';
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with(['registration.school', 'registration.latestInvoice', 'category', 'players.documents']);
     }
 
     public static function form(Schema $schema): Schema
@@ -94,6 +104,16 @@ class TeamVerificationResource extends Resource
                         TeamStatus::VERIFIED => 'success',
                         TeamStatus::REJECTED => 'danger',
                         TeamStatus::WAITLISTED => 'info',
+                    }),
+                TextColumn::make('readiness')
+                    ->label('Syarat Verifikasi Final')
+                    ->state(fn (Team $record, VerifyTeam $verifier): string => $verifier->unmetRequirements($record) === [] ? 'Siap Verifikasi' : 'Belum Lengkap')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Siap Verifikasi' ? 'success' : 'warning')
+                    ->tooltip(function (Team $record, VerifyTeam $verifier): ?string {
+                        $unmet = $verifier->unmetRequirements($record);
+
+                        return $unmet === [] ? null : implode(' | ', $unmet);
                     }),
                 IconColumn::make('needs_review')
                     ->label('Perlu Tinjauan')
@@ -157,16 +177,26 @@ class TeamVerificationResource extends Resource
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Setujui Roster Tim')
-                    ->modalDescription('Pastikan seluruh kelayakan usia dan berkas identitas telah divalidasi.')
+                    ->modalHeading('Setujui Roster Tim (Verifikasi Final)')
+                    ->modalDescription('Verifikasi final hanya dapat dilakukan jika LOI terkonfirmasi, seluruh berkas wajib pemain telah disetujui, dan invoice berstatus Lunas.')
                     ->action(function (Team $record, VerifyTeam $verifier) {
-                        $user = auth()->user();
-                        if ($user) {
+                        $user = Filament::auth()->user();
+                        if (! $user instanceof User) {
+                            return;
+                        }
+
+                        try {
                             $verifier->approve($record, $user);
                             Notification::make()
                                 ->title('Roster Tim Disetujui')
                                 ->body("Tim {$record->category->display_name} {$record->registration->school->name} telah diverifikasi sah.")
                                 ->success()
+                                ->send();
+                        } catch (ValidationException $e) {
+                            Notification::make()
+                                ->title('Belum Memenuhi Syarat Verifikasi Final')
+                                ->body(implode(' ', $e->validator->errors()->all()))
+                                ->danger()
                                 ->send();
                         }
                     }),
@@ -181,8 +211,8 @@ class TeamVerificationResource extends Resource
                             ->placeholder('Contoh: Scan akta kelahiran pemain #7 buram, mohon unggah ulang.'),
                     ])
                     ->action(function (Team $record, array $data, VerifyTeam $verifier) {
-                        $user = auth()->user();
-                        if ($user) {
+                        $user = Filament::auth()->user();
+                        if ($user instanceof User) {
                             $verifier->reject($record, $user, (string) $data['reason']);
                             Notification::make()
                                 ->title('Roster Tim Ditolak')

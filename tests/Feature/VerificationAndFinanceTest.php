@@ -9,10 +9,12 @@ use App\Actions\RegenerateInvoice;
 use App\Actions\VerifyDocument;
 use App\Actions\VerifyPayment;
 use App\Actions\VerifyTeam;
+use App\Enums\DocumentType;
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\RegistrationStage;
 use App\Enums\RegistrationStatus;
 use App\Enums\TeamStatus;
 use App\Enums\TournamentStatus;
@@ -160,23 +162,81 @@ test('eligibility checker identifies age limits and missing mandatory documents'
         ->and($result['warnings'])->not->toBeEmpty();
 });
 
-test('verify team approves roster and clears review flags', function () {
+test('verify team approves roster only when LOI confirmed, player documents approved, and invoice paid', function () {
     $admin = User::factory()->create();
     $admin->assignRole(UserRole::COMMITTEE->value);
 
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'min_players' => 1,
+        'max_players' => 12,
+    ]);
+    $registration = Registration::factory()->create([
+        'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::LOI_SUBMITTED,
+    ]);
     $team = Team::factory()->create([
+        'registration_id' => $registration->id,
+        'category_id' => $category->id,
         'status' => TeamStatus::ROSTER_SUBMITTED,
         'needs_review' => true,
         'review_reason' => 'Perlu pengecekan KK',
     ]);
+    $player = Player::factory()->create([
+        'team_id' => $team->id,
+        'jersey_number' => 7,
+    ]);
+
+    $birthCert = Document::factory()->create([
+        'documentable_type' => Player::class,
+        'documentable_id' => $player->id,
+        'type' => DocumentType::BIRTH_CERT,
+        'status' => VerificationStatus::PENDING,
+    ]);
+    $reportCard = Document::factory()->create([
+        'documentable_type' => Player::class,
+        'documentable_id' => $player->id,
+        'type' => DocumentType::REPORT_CARD,
+        'status' => VerificationStatus::PENDING,
+    ]);
+
+    $invoice = Invoice::factory()->create([
+        'registration_id' => $registration->id,
+        'status' => InvoiceStatus::PARTIALLY_PAID,
+    ]);
 
     $action = app(VerifyTeam::class);
-    $action->approve($team, $admin);
 
-    expect($team->status)->toBe(TeamStatus::VERIFIED)
-        ->and($team->needs_review)->toBeFalse()
-        ->and($team->review_reason)->toBeNull()
-        ->and($team->verified_by)->toBe($admin->id);
+    // Gagal karena LOI belum confirmed, berkas masih pending, dan invoice belum lunas
+    expect(fn () => $action->approve($team, $admin))
+        ->toThrow(ValidationException::class);
+
+    // Konfirmasi LOI & setujui berkas, namun invoice masih partially_paid -> tetap gagal
+    $registration->update(['status' => RegistrationStatus::CONFIRMED]);
+    $birthCert->update(['status' => VerificationStatus::APPROVED]);
+    $reportCard->update(['status' => VerificationStatus::APPROVED]);
+
+    expect(RegistrationStage::fromRegistration($registration->fresh(['teams.players.documents', 'teams.category', 'latestInvoice'])))
+        ->toBe(RegistrationStage::AWAITING_PAYMENT);
+
+    expect(fn () => $action->approve($team->fresh(), $admin))
+        ->toThrow(ValidationException::class);
+
+    // Lunasi invoice -> tahap siap verifikasi final, lalu approve berhasil
+    $invoice->update(['status' => InvoiceStatus::PAID]);
+
+    expect(RegistrationStage::fromRegistration($registration->fresh(['teams.players.documents', 'teams.category', 'latestInvoice'])))
+        ->toBe(RegistrationStage::READY_FOR_VERIFICATION);
+
+    $approvedTeam = $action->approve($team->fresh(), $admin);
+
+    expect($approvedTeam->status)->toBe(TeamStatus::VERIFIED)
+        ->and($approvedTeam->needs_review)->toBeFalse()
+        ->and($approvedTeam->review_reason)->toBeNull()
+        ->and($approvedTeam->verified_by)->toBe($admin->id)
+        ->and(RegistrationStage::fromRegistration($registration->fresh(['teams.players.documents', 'teams.category', 'latestInvoice'])))
+        ->toBe(RegistrationStage::VERIFIED);
 });
 
 test('verify document updates status and note', function () {

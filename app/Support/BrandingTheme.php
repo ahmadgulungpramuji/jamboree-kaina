@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 final class BrandingTheme
@@ -48,6 +49,42 @@ final class BrandingTheme
     public static function accentHex(): string
     {
         return self::current()['accent'];
+    }
+
+    public static function logoUrl(): ?string
+    {
+        try {
+            $path = Setting::get('branding.logo_path');
+
+            if (is_string($path) && $path !== '' && Storage::disk('public')->exists($path)) {
+                return Storage::disk('public')->url($path);
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    public static function meetsContrastRequirement(string $hex): bool
+    {
+        $trimmed = strtoupper(trim($hex));
+        if (preg_match('/^#([0-9A-F]{3}|[0-9A-F]{6})$/', $trimmed) !== 1) {
+            return false;
+        }
+
+        $normalized = self::normalizeHex($trimmed);
+        [$r, $g, $b] = self::hexToRgb($normalized);
+        $lum = self::relativeLuminance($r, $g, $b);
+
+        if ($lum > 0.36) {
+            $darkLum = self::relativeLuminance(17, 17, 19); // #111113
+            $contrast = ($lum + 0.05) / ($darkLum + 0.05);
+        } else {
+            $contrast = (1.0 + 0.05) / ($lum + 0.05);
+        }
+
+        return $contrast >= 3.0;
     }
 
     public static function forgetCache(): void

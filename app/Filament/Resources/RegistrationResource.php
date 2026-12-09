@@ -7,13 +7,17 @@ namespace App\Filament\Resources;
 use App\Actions\GenerateInvoice;
 use App\Actions\RegenerateInvoice;
 use App\Enums\EntryPath;
+use App\Enums\RegistrationStage;
 use App\Enums\RegistrationStatus;
+use App\Enums\UserRole;
 use App\Filament\Resources\RegistrationResource\Pages;
 use App\Models\Registration;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -21,6 +25,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class RegistrationResource extends Resource
@@ -51,6 +56,12 @@ class RegistrationResource extends Resource
     public static function getNavigationBadgeColor(): string|array|null
     {
         return 'primary';
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with(['school', 'teams.players.documents', 'teams.category', 'latestInvoice']);
     }
 
     public static function form(Schema $schema): Schema
@@ -84,6 +95,12 @@ class RegistrationResource extends Resource
                         RegistrationStatus::CONFIRMED => 'success',
                         RegistrationStatus::REJECTED, RegistrationStatus::WITHDRAWN => 'danger',
                     }),
+                TextColumn::make('stage')
+                    ->label('Tahap Pendaftaran')
+                    ->state(fn (Registration $record): RegistrationStage => RegistrationStage::fromRegistration($record))
+                    ->badge()
+                    ->formatStateUsing(fn (RegistrationStage $state): string => $state->label())
+                    ->color(fn (RegistrationStage $state): string => $state->color()),
                 TextColumn::make('teams_count')
                     ->label('Jml Tim')
                     ->counts('teams')
@@ -108,6 +125,31 @@ class RegistrationResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('stage')
+                    ->label('Tahap Pendaftaran')
+                    ->options(collect(RegistrationStage::cases())->mapWithKeys(
+                        fn (RegistrationStage $stage): array => [$stage->value => $stage->label()]
+                    )->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        if (! is_string($value) || $value === '') {
+                            return $query;
+                        }
+
+                        $targetStage = RegistrationStage::tryFrom($value);
+                        if (! $targetStage) {
+                            return $query;
+                        }
+
+                        $matchingIds = Registration::query()
+                            ->with(['teams.players.documents', 'teams.category', 'latestInvoice'])
+                            ->get()
+                            ->filter(fn (Registration $reg): bool => RegistrationStage::fromRegistration($reg) === $targetStage)
+                            ->pluck('id')
+                            ->all();
+
+                        return $query->whereIn('id', $matchingIds);
+                    }),
                 SelectFilter::make('status')
                     ->options(RegistrationStatus::class)
                     ->label('Status Pendaftaran'),
@@ -136,7 +178,14 @@ class RegistrationResource extends Resource
                     ->label('Terbitkan Ulang')
                     ->icon('heroicon-o-arrow-path')
                     ->color('danger')
-                    ->visible(fn (Registration $record): bool => auth()->user()?->hasRole('super_admin') && $record->latestInvoice && $record->latestInvoice->status->value !== 'paid')
+                    ->visible(function (Registration $record): bool {
+                        $user = Filament::auth()->user();
+
+                        return $user instanceof User
+                            && $user->hasRole(UserRole::SUPER_ADMIN->value)
+                            && $record->latestInvoice
+                            && $record->latestInvoice->status->value !== 'paid';
+                    })
                     ->form([
                         Textarea::make('reason')
                             ->label('Alasan Penerbitan Ulang')
@@ -144,8 +193,10 @@ class RegistrationResource extends Resource
                             ->placeholder('Contoh: Penyesuaian diskon kontingen atau penambahan tim'),
                     ])
                     ->action(function (Registration $record, array $data, RegenerateInvoice $action) {
-                        $user = auth()->user();
-                        if ($user && $record->latestInvoice) {
+                        $user = Filament::auth()->user();
+                        abort_unless($user instanceof User && $user->hasRole(UserRole::SUPER_ADMIN->value), 403);
+
+                        if ($record->latestInvoice) {
                             $newInvoice = $action->execute($record->latestInvoice, $user, (string) $data['reason']);
                             Notification::make()
                                 ->title('Invoice Berhasil Diterbitkan Ulang')
