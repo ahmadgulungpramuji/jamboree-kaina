@@ -67,6 +67,30 @@ html.fi {
     gap: 1.25rem;
 }
 
+/*
+ * Collapsed sidebar rail.
+ * Filament zeroes the nav padding when the sidebar is collapsed, but this
+ * unlayered stylesheet wins over its layered rule, which left the icon column
+ * with no room next to the scrollbar gutter. Restore the padding reset and hide
+ * the scrollbar so the icons stay centered in the 4.5rem rail (scrolling still
+ * works with the wheel, keyboard and touch).
+ */
+@media (min-width: 1024px) {
+    .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav {
+        padding-inline: 0;
+        scrollbar-gutter: auto;
+        scrollbar-width: none;
+    }
+
+    .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-btn {
+        padding-inline: 0;
+    }
+}
+
 .fi-sidebar-group-label {
     font-size: 0.6875rem;
     font-weight: 700;
