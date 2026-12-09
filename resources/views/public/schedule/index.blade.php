@@ -262,5 +262,12 @@
             </section>
         @endif
     </main>
+
+    <footer class="border-t border-line bg-surface py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink-muted">
+            <x-ui.brand-logos size="sm" tone="muted" />
+            <p>&copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia. Seluruh hak cipta dilindungi.</p>
+        </div>
+    </footer>
 </div>
 </x-layouts.app>

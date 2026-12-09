@@ -19,6 +19,7 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -44,7 +45,11 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('Kaina Jamboree 2027')
             ->brandLogo(fn () => view('components.ui.admin-brand-logo'))
             ->brandLogoHeight('2rem')
-            ->favicon(asset('favicon.svg'))
+            ->favicon(fn (): string => BrandingTheme::faviconUrl())
+            ->renderHook(
+                PanelsRenderHook::FOOTER,
+                fn () => view('filament.partials.footer-logos'),
+            )
             ->font('Plus Jakarta Sans')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->spa(hasPrefetching: true)

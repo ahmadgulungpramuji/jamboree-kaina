@@ -68,6 +68,7 @@
     <footer class="border-t border-line bg-surface py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-muted">
             <p>&copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia.</p>
+            <x-ui.brand-logos size="sm" tone="muted" />
             <p class="font-medium text-ink-subtle">{{ $isAdminArea ? 'Panel Internal' : 'Portal Resmi Turnamen' }}</p>
         </div>
     </footer>

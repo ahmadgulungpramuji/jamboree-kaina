@@ -33,9 +33,12 @@
             </ul>
         </div>
 
-        <p class="text-xs text-ink-subtle">
-            &copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia.
-        </p>
+        <div class="space-y-4">
+            <x-ui.brand-logos size="md" />
+            <p class="text-xs text-ink-subtle">
+                &copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia.
+            </p>
+        </div>
     </aside>
 
     {{-- Right Auth Form --}}

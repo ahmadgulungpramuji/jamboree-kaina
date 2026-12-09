@@ -384,6 +384,23 @@ button,
     }
 }
 
+/* Brand Logo Entrance (hero only; reduced-motion handled globally below) */
+.brand-logo-enter {
+    animation: brand-logo-enter 320ms var(--ease-out) both;
+}
+
+@keyframes brand-logo-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* Print adjustments for portal estimate */
 @media print {
     .no-print {

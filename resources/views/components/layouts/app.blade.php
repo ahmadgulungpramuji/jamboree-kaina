@@ -17,7 +17,9 @@
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="{{ $description }}">
     <title>{{ $title ?? config('app.name') }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ \App\Support\BrandingTheme::faviconUrl() }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ \App\Support\BrandingTheme::appleTouchIconUrl() }}">
+    <meta property="og:image" content="{{ \App\Support\BrandingTheme::primaryLogoUrl() ?? asset('images/brand/favicon-192.png') }}">
     <script>
         (function () {
             try {

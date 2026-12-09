@@ -165,6 +165,9 @@
     </main>
 
     <footer class="border-t border-line bg-surface py-6 text-center text-xs text-ink-muted pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+        <div class="mb-4 flex justify-center">
+            <x-ui.brand-logos size="sm" tone="muted" />
+        </div>
         &copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia. Seluruh hak cipta dilindungi.
     </footer>
 </div>
