@@ -13,6 +13,10 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -25,6 +29,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
@@ -97,7 +102,8 @@ class BrandLogoResource extends Resource
                                 ->default(static fn (): int => ((int) BrandLogo::query()->max('sort_order')) + 1)
                                 ->required(),
                             Toggle::make('is_active')
-                                ->label('Aktif Ditampilkan')
+                                ->label('Tampil di Situs')
+                                ->helperText('Nonaktifkan untuk menyembunyikan dari tampilan tanpa menghapus data.')
                                 ->default(true),
                             Toggle::make('is_primary')
                                 ->label('Logo Utama')
@@ -140,21 +146,30 @@ class BrandLogoResource extends Resource
                     ->label('Logo Utama')
                     ->boolean(),
                 ToggleColumn::make('is_active')
-                    ->label('Aktif'),
+                    ->label('Tampil di Situs'),
                 TextColumn::make('sort_order')
                     ->label('Urutan')
                     ->sortable(),
+                TextColumn::make('deleted_at')
+                    ->label('Disembunyikan Pada')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
                     ->label('Terakhir Diubah')
                     ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->filters([
+                TrashedFilter::make()
+                    ->label('Tampilkan yang disembunyikan'),
+            ])
             ->actions([
                 Action::make('setPrimary')
                     ->label('Jadikan Logo Utama')
                     ->icon('heroicon-o-star')
-                    ->visible(fn (BrandLogo $record): bool => ! $record->is_primary)
+                    ->visible(fn (BrandLogo $record): bool => ! $record->is_primary && ! $record->trashed())
                     ->requiresConfirmation()
                     ->action(static function (BrandLogo $record): void {
                         $record->update([
@@ -167,12 +182,32 @@ class BrandLogoResource extends Resource
                             ->success()
                             ->send();
                     }),
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->visible(fn (BrandLogo $record): bool => ! $record->trashed()),
+                DeleteAction::make()
+                    ->label('Sembunyikan')
+                    ->icon('heroicon-o-eye-slash')
+                    ->visible(fn (BrandLogo $record): bool => ! $record->trashed())
+                    ->modalHeading('Sembunyikan logo?')
+                    ->modalDescription('Logo akan disembunyikan sementara dan dapat dipulihkan kapan saja. Berkas gambar tidak dihapus.')
+                    ->modalSubmitActionLabel('Sembunyikan'),
+                RestoreAction::make()
+                    ->label('Pulihkan')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->visible(fn (BrandLogo $record): bool => $record->trashed()),
+                ForceDeleteAction::make()
+                    ->label('Hapus Permanen')
+                    ->icon('heroicon-o-trash')
+                    ->visible(fn (BrandLogo $record): bool => $record->trashed())
+                    ->modalHeading('Hapus permanen?')
+                    ->modalDescription('Logo dan berkas gambarnya akan dihapus permanen dan tidak dapat dipulihkan.')
+                    ->modalSubmitActionLabel('Hapus Permanen'),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->label('Sembunyikan'),
+                    RestoreBulkAction::make()->label('Pulihkan'),
+                    ForceDeleteBulkAction::make()->label('Hapus Permanen'),
                 ]),
             ])
             ->defaultSort('sort_order')

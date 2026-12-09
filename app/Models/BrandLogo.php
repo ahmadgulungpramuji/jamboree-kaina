@@ -75,6 +75,28 @@ class BrandLogo extends Model
             BrandingTheme::forgetCache();
             GenerateBrandFavicons::run();
         });
+
+        static::restoring(static function (BrandLogo $logo): void {
+            // A restored logo must not steal the primary spot from another
+            // active primary logo.
+            if ($logo->is_primary && $logo->is_active) {
+                $hasOtherPrimary = static::query()
+                    ->active()
+                    ->where('is_primary', true)
+                    ->whereKeyNot($logo->getKey())
+                    ->exists();
+
+                if ($hasOtherPrimary) {
+                    $logo->is_primary = false;
+                }
+            }
+        });
+
+        static::restored(static function (BrandLogo $logo): void {
+            static::ensureActivePrimary();
+            BrandingTheme::forgetCache();
+            GenerateBrandFavicons::run();
+        });
     }
 
     /**

@@ -15,7 +15,12 @@ class EditBrandLogo extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->label('Sembunyikan')
+                ->icon('heroicon-o-eye-slash')
+                ->modalHeading('Sembunyikan logo?')
+                ->modalDescription('Logo akan disembunyikan sementara dan dapat dipulihkan kapan saja. Berkas gambar tidak dihapus.')
+                ->modalSubmitActionLabel('Sembunyikan'),
         ];
     }
 }
