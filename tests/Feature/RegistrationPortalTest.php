@@ -600,3 +600,143 @@ test('school can register two teams in the same category and cannot share duplic
         ->call('addPlayer')
         ->assertHasErrors(['player_nisn']);
 });
+
+test('perkiraan pemain melebihi max_players kategori ditolak saat submit LOI', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'max_players' => 12,
+        'max_teams_per_school' => 2,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Merdeka No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah')
+        ->set('categoryTeamCounts', [$category->id => 1])
+        ->set('teamEstimatedPlayers', [$category->id => [0 => 13]])
+        ->set('manager_name', 'Manajer')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'mgr@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasErrors(['teamEstimatedPlayers']);
+
+    expect(Team::query()->where('category_id', $category->id)->count())->toBe(0);
+});
+
+test('perkiraan pemain tepat di max_players kategori diterima saat submit LOI', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'max_players' => 12,
+        'max_teams_per_school' => 2,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Merdeka No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah')
+        ->set('categoryTeamCounts', [$category->id => 1])
+        ->set('teamEstimatedPlayers', [$category->id => [0 => 12]])
+        ->set('manager_name', 'Manajer')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'mgr@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasNoErrors();
+
+    $team = Team::query()->where('category_id', $category->id)->first();
+
+    expect($team)->not->toBeNull()
+        ->and($team?->estimated_players)->toBe(12);
+});
+
+test('perkiraan pemain legacy melebihi max_players kategori ditolak saat submit LOI', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'max_players' => 12,
+        'max_teams_per_school' => 2,
+    ]);
+
+    $user = User::factory()->create(['school_id' => $school->id]);
+    $user->assignRole(UserRole::REGISTRANT->value);
+
+    $this->actingAs($user);
+
+    Livewire::test(Dashboard::class)
+        ->set('school_name', $school->name)
+        ->set('school_address', 'Jl. Merdeka No. 1')
+        ->set('school_city', 'Indramayu')
+        ->set('school_province', 'Jawa Barat')
+        ->set('principal_name', 'Kepala Sekolah')
+        ->set('categoryTeamCounts', [$category->id => 1])
+        ->set('estimatedPlayersByCategory', [$category->id => 13])
+        ->set('manager_name', 'Manajer')
+        ->set('manager_phone', '081234567890')
+        ->set('manager_email', 'mgr@sekolah.sch.id')
+        ->call('submitLoiAction')
+        ->assertHasErrors(['teamEstimatedPlayers']);
+
+    expect(Team::query()->where('category_id', $category->id)->count())->toBe(0);
+});
+
+test('submit loi action menolak perkiraan pemain melebihi max_players kategori', function () {
+    $school = School::factory()->create();
+    $tournament = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+    $category = Category::factory()->create([
+        'tournament_id' => $tournament->id,
+        'level' => EducationLevel::SMA,
+        'gender' => Gender::PUTRA,
+        'max_players' => 12,
+        'max_teams_per_school' => 2,
+    ]);
+
+    $registration = Registration::factory()->create([
+        'school_id' => $school->id,
+        'tournament_id' => $tournament->id,
+        'status' => RegistrationStatus::DRAFT,
+    ]);
+
+    $action = app(SubmitLoi::class);
+
+    expect(fn () => $action->execute(
+        $registration,
+        [$category->id],
+        [
+            'manager_name' => 'Manajer',
+            'manager_phone' => '081234567890',
+            'manager_email' => 'mgr@sekolah.sch.id',
+            'principal_name' => 'Kepala Sekolah',
+        ],
+        [],
+        [],
+        [],
+        [$category->id => 1],
+        [$category->id => [0 => 13]]
+    ))->toThrow(ValidationException::class);
+
+    expect(Team::query()->where('category_id', $category->id)->count())->toBe(0);
+});
