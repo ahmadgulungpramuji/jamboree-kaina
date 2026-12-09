@@ -42,7 +42,7 @@ final class GenerateBrandFavicons
                 return null;
             }
 
-            $source = match ($imageInfo['mime'] ?? null) {
+            $source = match ($imageInfo['mime']) {
                 'image/png' => @imagecreatefrompng($sourcePath),
                 'image/jpeg' => @imagecreatefromjpeg($sourcePath),
                 'image/webp' => @imagecreatefromwebp($sourcePath),

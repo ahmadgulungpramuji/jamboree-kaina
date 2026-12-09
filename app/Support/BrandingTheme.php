@@ -78,13 +78,16 @@ final class BrandingTheme
     public static function logos(): Collection
     {
         try {
-            /** @var Collection<int, BrandLogo> $resolved */
-            $resolved = Cache::remember(self::LOGOS_CACHE_KEY, 300, static fn (): Collection => BrandLogo::query()
+            // Cache plain attribute arrays: Eloquent collections cannot be
+            // safely unserialized from the file cache store.
+            /** @var list<array<string, mixed>> $rows */
+            $rows = Cache::remember(self::LOGOS_CACHE_KEY, 300, static fn (): array => BrandLogo::query()
                 ->active()
                 ->ordered()
-                ->get());
+                ->get()
+                ->toArray());
 
-            return $resolved;
+            return BrandLogo::hydrate($rows);
         } catch (Throwable) {
             return new Collection;
         }
@@ -105,7 +108,13 @@ final class BrandingTheme
      */
     public static function primaryLogoUrl(): ?string
     {
-        return self::primaryLogo()?->url ?? self::logoUrl();
+        $primary = self::primaryLogo();
+
+        if ($primary !== null && $primary->url !== null && $primary->url !== '') {
+            return $primary->url;
+        }
+
+        return self::logoUrl();
     }
 
     /**
