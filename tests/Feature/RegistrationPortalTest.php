@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Actions\StorePlayerPhoto;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
 use App\Actions\UploadPrivateDocument;
@@ -133,15 +134,21 @@ test('submit roster flags team for review when eligibility strictness is warn', 
         'status' => TeamStatus::DRAFT,
     ]);
 
-    // 2 valid players, 1 overage player born in 2007
-    Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']);
-    Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']);
-    Player::factory()->create([
-        'team_id' => $team->id,
-        'full_name' => 'Senior Player',
-        'jersey_number' => 3,
-        'birth_date' => '2007-01-01',
-    ]);
+    // 2 valid players, 1 overage player born in 2007 (all with profile photos)
+    $warnPlayers = [
+        Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 1, 'birth_date' => '2010-05-10']),
+        Player::factory()->create(['team_id' => $team->id, 'jersey_number' => 2, 'birth_date' => '2009-08-15']),
+        Player::factory()->create([
+            'team_id' => $team->id,
+            'full_name' => 'Senior Player',
+            'jersey_number' => 3,
+            'birth_date' => '2007-01-01',
+        ]),
+    ];
+
+    foreach ($warnPlayers as $warnPlayer) {
+        app(StorePlayerPhoto::class)->execute($warnPlayer, UploadedFile::fake()->image("warn{$warnPlayer->jersey_number}.jpg"));
+    }
 
     $action = app(SubmitRoster::class);
     $lockedTeam = $action->execute($team);

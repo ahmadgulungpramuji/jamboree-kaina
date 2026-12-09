@@ -77,7 +77,7 @@
                 <div>
                     <label for="uploadDocType" class="block text-xs font-semibold text-ink mb-1.5">Jenis Dokumen</label>
                     <select id="uploadDocType" wire:model="uploadDocType" class="input-field">
-                        @foreach (App\Enums\DocumentType::cases() as $type)
+                        @foreach (App\Enums\DocumentType::uploadableCases() as $type)
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>

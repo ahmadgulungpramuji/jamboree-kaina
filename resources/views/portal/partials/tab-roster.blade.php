@@ -52,6 +52,10 @@
                 $maxPlayers = max(1, $selectedTeam->category->max_players);
                 $playerProgress = min(100, (int) round(($playerCount / $maxPlayers) * 100));
                 $isDraft = $selectedTeam->status === \App\Enums\TeamStatus::DRAFT;
+                $playersWithPhoto = $selectedTeam->players->filter(fn ($p) => $p->documents->contains('type', \App\Enums\DocumentType::PHOTO));
+                $playersMissingPhoto = $selectedTeam->players->reject(fn ($p) => $p->documents->contains('type', \App\Enums\DocumentType::PHOTO));
+                $missingPhotoNames = $playersMissingPhoto->map(fn ($p) => '#'.$p->jersey_number.' '.$p->full_name)->implode(', ');
+                $canLockRoster = $playerCount >= $minPlayers && $playersMissingPhoto->isEmpty();
             @endphp
 
             {{-- Active Team Status & Action Header --}}
@@ -83,16 +87,20 @@
                         @if ($isDraft)
                             <button
                                 type="button"
-                                @click="window.dispatchEvent(new CustomEvent('open-confirm', {
-                                    detail: {
-                                        title: 'Kunci & Serahkan Roster Tim?',
-                                        message: 'Setelah diserahkan, daftar pemain dan ofisial {{ $selectedTeam->display_name }} akan dikunci untuk proses verifikasi panitia.',
-                                        confirmLabel: 'Ya, Kunci & Serahkan',
-                                        tone: 'accent',
-                                        onConfirm: () => $wire.submitRosterAction({{ $selectedTeam->id }})
-                                    }
-                                }))"
-                                class="btn-primary text-xs px-5"
+                                @disabled($playersMissingPhoto->isNotEmpty())
+                                @if ($playersMissingPhoto->isEmpty())
+                                    @click="window.dispatchEvent(new CustomEvent('open-confirm', {
+                                        detail: {
+                                            title: 'Kunci & Serahkan Roster Tim?',
+                                            message: 'Setelah diserahkan, daftar pemain dan ofisial {{ $selectedTeam->display_name }} akan dikunci untuk proses verifikasi panitia.',
+                                            confirmLabel: 'Ya, Kunci & Serahkan',
+                                            tone: 'accent',
+                                            onConfirm: () => $wire.submitRosterAction({{ $selectedTeam->id }})
+                                        }
+                                    }))"
+                                @endif
+                                class="btn-primary text-xs px-5 disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="{{ $playersMissingPhoto->isNotEmpty() ? 'Lengkapi foto profil semua pemain terlebih dahulu' : '' }}"
                             >
                                 Kunci &amp; Serahkan Roster
                             </button>
@@ -111,7 +119,18 @@
                     <div class="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
                         <div class="h-full rounded-full transition-[width] duration-300 {{ $playerCount >= $minPlayers ? 'bg-emerald-500' : 'bg-accent' }}" style="width: {{ $playerProgress }}%"></div>
                     </div>
+                    <p class="text-xs text-ink-muted tabular-nums">
+                        Foto profil: <strong class="{{ $playersMissingPhoto->isEmpty() ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">{{ $playersWithPhoto->count() }}/{{ $playerCount }} pemain</strong>
+                        &mdash; wajib lengkap sebelum roster dikunci.
+                    </p>
                 </div>
+
+                @if ($isDraft && $playersMissingPhoto->isNotEmpty())
+                    <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-300 space-y-1" role="alert">
+                        <p class="font-bold">Foto profil belum lengkap</p>
+                        <p>Unggah foto untuk pemain berikut agar roster bisa dikunci: {{ $missingPhotoNames }}.</p>
+                    </div>
+                @endif
             </section>
 
             {{-- Validation Errors on Submit --}}
@@ -168,6 +187,7 @@
                                     <th class="py-3 px-3">TTL</th>
                                     <th class="py-3 px-3">Kelas</th>
                                     <th class="py-3 px-3">Posisi</th>
+                                    <th class="py-3 px-3">Foto Profil</th>
                                     <th class="py-3 px-3">Berkas</th>
                                     <th class="py-3 pl-3 pr-6 text-right">Aksi</th>
                                 </tr>
@@ -191,12 +211,31 @@
                                         <td class="py-3.5 px-3 text-ink-muted">{{ $p->grade }}</td>
                                         <td class="py-3.5 px-3 text-ink-muted">{{ $p->position?->label() ?? '—' }}</td>
                                         <td class="py-3.5 px-3 tabular-nums">
-                                            <x-ui.badge :tone="$p->documents->count() > 0 ? 'success' : 'neutral'">
-                                                {{ $p->documents->count() }} berkas
+                                            @php $photoDoc = $p->documents->firstWhere('type', \App\Enums\DocumentType::PHOTO); @endphp
+                                            @if ($photoDoc)
+                                                <span class="inline-flex items-center gap-1.5">
+                                                    <img src="{{ route('documents.preview', $photoDoc) }}" alt="Foto {{ $p->full_name }}" class="h-8 w-8 rounded-full object-cover border border-line">
+                                                    <x-ui.badge tone="success">Ada</x-ui.badge>
+                                                </span>
+                                            @else
+                                                <x-ui.badge tone="warning">Belum</x-ui.badge>
+                                            @endif
+                                        </td>
+                                        <td class="py-3.5 px-3 tabular-nums">
+                                            @php $berkasCount = $p->documents->reject(fn ($d) => $d->type === \App\Enums\DocumentType::PHOTO)->count(); @endphp
+                                            <x-ui.badge :tone="$berkasCount > 0 ? 'success' : 'neutral'">
+                                                {{ $berkasCount }} berkas
                                             </x-ui.badge>
                                         </td>
                                         <td class="py-3.5 pl-3 pr-6 text-right">
                                             @if ($isDraft)
+                                                <button
+                                                    type="button"
+                                                    wire:click="openPhotoSheet({{ $p->id }})"
+                                                    class="pressable text-xs font-semibold text-accent hover:underline px-2 py-1"
+                                                >
+                                                    {{ $photoDoc ? 'Ganti Foto' : 'Unggah Foto' }}
+                                                </button>
                                                 <button
                                                     type="button"
                                                     @click="window.dispatchEvent(new CustomEvent('open-confirm', {
@@ -223,12 +262,17 @@
                     {{-- Mobile Cards (per DESIGN.md) --}}
                     <div class="md:hidden divide-y divide-line">
                         @foreach ($selectedTeam->players as $p)
+                            @php $photoDoc = $p->documents->firstWhere('type', \App\Enums\DocumentType::PHOTO); $berkasCount = $p->documents->reject(fn ($d) => $d->type === \App\Enums\DocumentType::PHOTO)->count(); @endphp
                             <div class="p-4 space-y-2.5">
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="flex items-center gap-3 min-w-0">
-                                        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted border border-line text-sm font-extrabold text-ink tabular-nums">
-                                            #{{ $p->jersey_number }}
-                                        </span>
+                                        @if ($photoDoc)
+                                            <img src="{{ route('documents.preview', $photoDoc) }}" alt="Foto {{ $p->full_name }}" class="h-10 w-10 shrink-0 rounded-xl object-cover border border-line">
+                                        @else
+                                            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted border border-line text-sm font-extrabold text-ink tabular-nums">
+                                                #{{ $p->jersey_number }}
+                                            </span>
+                                        @endif
                                         <div class="min-w-0">
                                             <p class="text-sm font-bold text-ink truncate">{{ $p->full_name }}</p>
                                             <p class="text-xs text-ink-muted font-mono tabular-nums">NISN {{ $p->nisn }}</p>
@@ -263,8 +307,18 @@
                                     @if ($p->is_loan_player)
                                         <x-ui.badge tone="info">Pinjam</x-ui.badge>
                                     @endif
-                                    <x-ui.badge :tone="$p->documents->count() > 0 ? 'success' : 'neutral'">{{ $p->documents->count() }} berkas</x-ui.badge>
+                                    <x-ui.badge :tone="$berkasCount > 0 ? 'success' : 'neutral'">{{ $berkasCount }} berkas</x-ui.badge>
+                                    <x-ui.badge :tone="$photoDoc ? 'success' : 'warning'">Foto: {{ $photoDoc ? 'Ada' : 'Belum' }}</x-ui.badge>
                                 </div>
+                                @if ($isDraft)
+                                    <button
+                                        type="button"
+                                        wire:click="openPhotoSheet({{ $p->id }})"
+                                        class="pressable min-h-[36px] px-3 rounded-lg text-xs font-semibold text-accent bg-accent-soft"
+                                    >
+                                        {{ $photoDoc ? 'Ganti Foto' : 'Unggah Foto' }}
+                                    </button>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -427,6 +481,19 @@
                             </div>
                         </div>
 
+                        <div>
+                            <label for="player_photo" class="block text-xs font-semibold text-ink mb-1.5">Foto Profil Pemain (Opsional)</label>
+                            <input id="player_photo" type="file" accept=".jpg,.jpeg,.png" wire:model="player_photo" class="input-field">
+                            <p class="text-[11px] text-ink-muted mt-1">JPG/PNG maks. 2 MB. Boleh dikosongkan saat input, tetapi wajib dilengkapi sebelum roster dikunci.</p>
+                            @if ($player_photo)
+                                <div class="mt-2 flex items-center gap-2.5">
+                                    <img src="{{ $player_photo->temporaryUrl() }}" alt="Pratinjau foto pemain" class="h-12 w-12 rounded-full object-cover border border-line">
+                                    <span class="text-xs text-ink-muted truncate">{{ $player_photo->getClientOriginalName() }}</span>
+                                </div>
+                            @endif
+                            @error('player_photo') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
                         <label class="inline-flex items-center gap-2.5 cursor-pointer select-none min-h-[40px]">
                             <input type="checkbox" wire:model="player_is_loan" class="h-4 w-4 rounded border-line-strong accent-accent">
                             <span class="text-xs font-medium text-ink">Tandai sebagai pemain pinjaman</span>
@@ -437,6 +504,55 @@
                             <button wire:click="addPlayer" type="button" class="btn-primary text-xs px-5">
                                 Simpan Pemain
                             </button>
+                        </div>
+                    </div>
+                </x-ui.sheet-modal>
+
+                {{-- Sheet Modal: Player Profile Photo --}}
+                @php
+                    $photoPlayer = $photoTargetPlayerId ? $selectedTeam->players->firstWhere('id', $photoTargetPlayerId) : null;
+                    $currentPhoto = $photoPlayer?->documents->firstWhere('type', \App\Enums\DocumentType::PHOTO);
+                @endphp
+                <x-ui.sheet-modal
+                    name="player-photo"
+                    title="Foto Profil Pemain"
+                    :subtitle="$photoPlayer ? '#'.$photoPlayer->jersey_number.' '.$photoPlayer->full_name : 'Pilih pemain'"
+                >
+                    <div class="space-y-4">
+                        @if ($currentPhoto)
+                            <div class="flex items-center gap-3">
+                                <img src="{{ route('documents.preview', $currentPhoto) }}" alt="Foto profil saat ini" class="h-16 w-16 rounded-2xl object-cover border border-line">
+                                <p class="text-xs text-ink-muted">Foto saat ini tersimpan aman di penyimpanan privat. Unggah foto baru untuk menggantinya.</p>
+                            </div>
+                        @elseif ($photoPlayer)
+                            <p class="text-xs text-amber-700 dark:text-amber-300">Pemain ini belum memiliki foto profil. Unggah foto agar roster dapat dikunci.</p>
+                        @endif
+
+                        <div>
+                            <label for="player_photo_file" class="block text-xs font-semibold text-ink mb-1.5">Pilih Foto Baru (JPG/PNG, maks. 2 MB)</label>
+                            <input id="player_photo_file" type="file" accept=".jpg,.jpeg,.png" wire:model="playerPhotoFile" class="input-field">
+                            @if ($playerPhotoFile)
+                                <div class="mt-2 flex items-center gap-2.5">
+                                    <img src="{{ $playerPhotoFile->temporaryUrl() }}" alt="Pratinjau foto baru" class="h-12 w-12 rounded-full object-cover border border-line">
+                                    <span class="text-xs text-ink-muted truncate">{{ $playerPhotoFile->getClientOriginalName() }}</span>
+                                </div>
+                            @endif
+                            @error('playerPhotoFile') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                            @error('photoTargetPlayerId') <span class="text-xs text-rose-600 dark:text-rose-400 mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="pt-3 border-t border-line flex flex-wrap justify-between gap-2.5">
+                            @if ($currentPhoto)
+                                <button wire:click="removePlayerPhoto" type="button" class="btn-secondary text-xs text-rose-600 dark:text-rose-400">Hapus Foto</button>
+                            @else
+                                <span></span>
+                            @endif
+                            <div class="flex gap-2.5">
+                                <button type="button" @click="open = false" class="btn-secondary text-xs">Batal</button>
+                                <button wire:click="savePlayerPhoto" type="button" class="btn-primary text-xs px-5">
+                                    Simpan Foto
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </x-ui.sheet-modal>

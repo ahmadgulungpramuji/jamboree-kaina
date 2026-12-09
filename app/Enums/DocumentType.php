@@ -14,6 +14,21 @@ enum DocumentType: string
     case PHOTO = 'photo';
     case PAYMENT_PROOF = 'payment_proof';
 
+    /**
+     * Document types that may be uploaded from the portal documents step (step 3).
+     * The profile photo is managed in the roster step, so it stays hidden here;
+     * the PHOTO case itself is kept for stored photo documents.
+     *
+     * @return list<self>
+     */
+    public static function uploadableCases(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            fn (self $type): bool => $type !== self::PHOTO,
+        ));
+    }
+
     public function label(): string
     {
         return match ($this) {
