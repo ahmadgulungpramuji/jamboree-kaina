@@ -123,7 +123,7 @@ class SubmitLoi
 
             for ($slotIdx = 0; $slotIdx < $count; $slotIdx++) {
                 $value = $slotEstimates[$catId][$slotIdx] ?? null;
-                if ($value === null || $value === '') {
+                if ($value === null) {
                     continue;
                 }
                 if ((int) $value > $category->max_players) {
@@ -139,7 +139,7 @@ class SubmitLoi
 
             if ($count === 1 && ! array_key_exists(0, $slotEstimates[$catId] ?? [])) {
                 $legacy = $categoryEstimates[$catId] ?? null;
-                if ($legacy !== null && $legacy !== '' && (int) $legacy > $category->max_players) {
+                if ($legacy !== null && (int) $legacy > $category->max_players) {
                     throw ValidationException::withMessages([
                         'teamEstimatedPlayers' => sprintf(
                             'Perkiraan jumlah pemain untuk %s melebihi batas maksimal %d orang.',
