@@ -336,7 +336,7 @@ test('portal bagan page shows group and knockout views without division labels',
         ->assertDontSee('Divisi Umum');
 });
 
-test('invited schools seeder populates 24 unique schools covering 36 invited category slots', function () {
+test('invited schools seeder populates 24 unique schools covering 38 invited category slots', function () {
     $this->seed(TournamentSeeder::class);
     $this->seed(InvitedSchoolsSeeder::class);
 
@@ -346,5 +346,6 @@ test('invited schools seeder populates 24 unique schools covering 36 invited cat
     );
 
     expect($invitations)->toHaveCount(24)
-        ->and($totalCategorySlots)->toBe(36);
+        ->and($totalCategorySlots)->toBe(38)
+        ->and(School::withoutGlobalScopes()->whereNotNull('phone')->count())->toBe(17);
 });

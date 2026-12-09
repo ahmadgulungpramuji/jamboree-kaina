@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 class InvitedSchoolsSeeder extends Seeder
 {
     /**
-     * Seed 36 invited school slots across 6 categories (merged per school into 24 records).
+     * Seed 38 invited team slots across 6 categories (merged per school into 24 records).
      */
     public function run(): void
     {
@@ -47,21 +47,13 @@ class InvitedSchoolsSeeder extends Seeder
         $filterCategories = static fn (array $ids): array => array_values(array_filter($ids, static fn (?int $id): bool => $id !== null));
 
         $invitedSchools = [
-            // SMA (9 schools covering 8 Putra + 8 Putri = 16 slots)
+            // SMA (9 schools covering 9 Putra + 8 Putri = 17 slots)
             [
                 'name' => 'SMAN 9 Kota Bandung',
                 'address' => 'Jl. LMU I Suparmin No. 1A, Kel. Pajajaran, Kec. Cicendo, Kota Bandung',
                 'city' => 'Kota Bandung',
                 'level_flags' => ['sma'],
                 'category_ids' => $filterCategories([$smaPutra]),
-                'pot' => SeedingPot::POT_1,
-            ],
-            [
-                'name' => 'Global Prestasi School Kota Bandung',
-                'address' => 'Allegro Altura Complex, Jl. Citra Green, Kel. Ciumbuleuit, Kota Bandung',
-                'city' => 'Kota Bandung',
-                'level_flags' => ['sma'],
-                'category_ids' => $filterCategories([$smaPutri]),
                 'pot' => SeedingPot::POT_1,
             ],
             [
@@ -120,8 +112,16 @@ class InvitedSchoolsSeeder extends Seeder
                 'category_ids' => $filterCategories([$smaPutra, $smaPutri]),
                 'pot' => SeedingPot::POT_2,
             ],
+            [
+                'name' => 'SMAN 1 Kuningan',
+                'address' => 'Jl. Siliwangi No. 55, Purwawinangun, Kec. Kuningan, Kabupaten Kuningan, Jawa Barat 45511',
+                'city' => 'Kabupaten Kuningan',
+                'level_flags' => ['sma'],
+                'category_ids' => $filterCategories([$smaPutra, $smaPutri]),
+                'pot' => SeedingPot::POT_2,
+            ],
 
-            // SMP (8 schools covering 5 Putra + 5 Putri = 10 slots)
+            // SMP (8 schools covering 6 Putra + 5 Putri = 11 slots)
             [
                 'name' => 'SMPN 5 Kota Bandung',
                 'address' => 'Jl. Sumatera No. 40, Kel. Merdeka, Kec. Sumur Bandung, Kota Bandung, Jawa Barat 40113',
@@ -159,7 +159,7 @@ class InvitedSchoolsSeeder extends Seeder
                 'address' => 'Gg. SMP 3, Kel. Nagri Tengah, Kec. Purwakarta, Kab. Purwakarta, Jawa Barat 41114',
                 'city' => 'Kabupaten Purwakarta',
                 'level_flags' => ['smp'],
-                'category_ids' => $filterCategories([$smpPutri]),
+                'category_ids' => $filterCategories([$smpPutra]),
                 'pot' => SeedingPot::POT_2,
             ],
             [
@@ -171,11 +171,11 @@ class InvitedSchoolsSeeder extends Seeder
                 'pot' => SeedingPot::POT_2,
             ],
             [
-                'name' => 'SMPN 1 Balongan Indramayu',
-                'address' => 'Jl. Raya Sukaurip No. 35, Desa Balongan, Kabupaten Indramayu',
-                'city' => 'Kabupaten Indramayu',
+                'name' => 'Geeta School Cirebon',
+                'address' => 'Jl. DR. Sudarsono No. 42, Kelurahan Kesambi, Kecamatan Kesambi, Kota Cirebon, Jawa Barat 45131',
+                'city' => 'Kota Cirebon',
                 'level_flags' => ['smp'],
-                'category_ids' => $filterCategories([$smpPutra]),
+                'category_ids' => $filterCategories([$smpPutra, $smpPutri]),
                 'pot' => SeedingPot::POT_2,
             ],
             [
@@ -246,7 +246,31 @@ class InvitedSchoolsSeeder extends Seeder
             ],
         ];
 
+        // PIC & WhatsApp from the V2 "Kontak & PIC" sheet. Placeholder "0" values are skipped.
+        // Numbers missing a leading zero in the source are normalized to the 08... format.
+        $schoolContacts = [
+            'SMAN 9 Kota Bandung' => ['contact_name' => 'Neysha', 'phone' => '082295644495'],
+            'SMA BPK Penabur Kota Cirebon' => ['contact_name' => 'Coach Henky', 'phone' => '081333717059'],
+            'SMAN 11 Garut' => ['contact_name' => 'Coach Robi', 'phone' => '0895359432168'],
+            'SMAN 1 Indramayu' => ['contact_name' => 'Coach Fahmi', 'phone' => '085294739092'],
+            'SMAN 1 Kota Cirebon' => ['contact_name' => 'Coach Milla', 'phone' => '081316636611'],
+            'SMAN 2 Kuningan' => ['contact_name' => 'Coach panjiono', 'phone' => '085793600079'],
+            'SMAN 1 Kuningan' => ['contact_name' => 'Coach Habibdzul', 'phone' => '083153939963'],
+            'SMPN 1 Kota Cirebon' => ['contact_name' => 'Coach Rahmat', 'phone' => '082116095569'],
+            'SMPN 4 Garut' => ['contact_name' => 'Coach Robi', 'phone' => '0895359432168'],
+            'SMPN 2 Sindang Indramayu' => ['contact_name' => 'Coach Ibnu', 'phone' => '089663264925'],
+            'Geeta School Cirebon' => ['contact_name' => 'Coach iman', 'phone' => '081322306700'],
+            'SMPN 3 Kota Purwakarta' => ['contact_name' => 'Coach Akew', 'phone' => '087848071760'],
+            'SMPN Unggulan Indramayu' => ['contact_name' => 'Coach Jajat', 'phone' => '0818637206'],
+            'SD Negeri Unggulan Indramayu' => ['contact_name' => 'Coach Didin', 'phone' => '0818532955'],
+            'SDIT Al Urwatul Wutsqa' => ['contact_name' => 'Coach Herman', 'phone' => '081802350011'],
+            'MI PUI Indramayu (MIS PUI Dermayu)' => ['contact_name' => 'Coach Ades', 'phone' => '081912933312'],
+            'SDN 5 Margadadi' => ['contact_name' => 'Coach Heni', 'phone' => '081235502239'],
+        ];
+
         foreach ($invitedSchools as $index => $entry) {
+            $contact = $schoolContacts[$entry['name']] ?? [];
+
             $school = School::query()->updateOrCreate(
                 ['name' => $entry['name']],
                 [
@@ -255,7 +279,7 @@ class InvitedSchoolsSeeder extends Seeder
                     'province' => 'Jawa Barat',
                     'region_group' => 'Jawa Barat',
                     'level_flags' => $entry['level_flags'],
-                ]
+                ] + $contact
             );
 
             $existing = Invitation::withoutGlobalScopes()
