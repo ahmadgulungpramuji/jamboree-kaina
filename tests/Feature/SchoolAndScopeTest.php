@@ -5,29 +5,19 @@ declare(strict_types=1);
 use App\Enums\UserRole;
 use App\Models\School;
 use App\Models\User;
+use Database\Seeders\InvitedSchoolsSeeder;
 use Database\Seeders\RoleSeeder;
-use Database\Seeders\SchoolSeeder;
+use Database\Seeders\TournamentSeeder;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
 });
 
-test('school seeder loads 43 target schools with regional groups', function () {
-    $this->seed(SchoolSeeder::class);
+test('invited schools seeder only loads the 24 invited schools', function () {
+    $this->seed(TournamentSeeder::class);
+    $this->seed(InvitedSchoolsSeeder::class);
 
-    expect(School::count())->toBeGreaterThanOrEqual(43);
-
-    $jabarSchools = School::where('region_group', 'Jawa Barat')->count();
-    $cirebonSchools = School::where('region_group', 'Wilayah III Cirebon')->count();
-    $purwakartaSchools = School::where('region_group', 'Purwakarta')->count();
-    $jogjaSchools = School::where('region_group', 'DI Yogyakarta')->count();
-    $malangSchools = School::where('region_group', 'Malang Raya')->count();
-
-    expect($jabarSchools)->toBe(10)
-        ->and($cirebonSchools)->toBe(11)
-        ->and($purwakartaSchools)->toBe(6)
-        ->and($jogjaSchools)->toBe(12)
-        ->and($malangSchools)->toBe(12);
+    expect(School::count())->toBe(24);
 });
 
 test('school scope restricts registrant to their own school while super admin can view all', function () {

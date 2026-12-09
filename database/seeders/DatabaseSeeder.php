@@ -17,11 +17,10 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             AdminUserSeeder::class,
             TournamentSeeder::class,
-            SchoolSeeder::class,
+            InvitedSchoolsSeeder::class,
             DocumentTemplateSeeder::class,
             MessageTemplateSeeder::class,
             ServicePackageSeeder::class,
-            InvitationSeeder::class,
             SettingSeeder::class,
             BrandLogoSeeder::class,
         ]);
