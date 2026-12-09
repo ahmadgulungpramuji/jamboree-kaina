@@ -21,8 +21,10 @@ use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\User;
 use App\Support\BrandingTheme;
+use Database\Seeders\BrandLogoSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ServicePackageSeeder;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -82,6 +84,36 @@ test('redesigned public and auth pages render with branding tokens and without a
         ->assertSuccessful()
         ->assertSee('Buat Akun Pendaftar')
         ->assertDontSee('/admin');
+});
+
+test('home hero stacks the date above the venue with enlarged brand logos instead of an accent pill', function () {
+    Storage::fake('public');
+    $this->seed(BrandLogoSeeder::class);
+
+    Tournament::factory()->create([
+        'status' => TournamentStatus::PUBLISHED,
+        'venue' => 'GOR Darma Ayu, Kabupaten Indramayu, Jawa Barat',
+        'starts_on' => '2027-01-24',
+        'ends_on' => '2027-01-30',
+    ]);
+
+    $response = $this->get('/');
+
+    $response->assertSuccessful()
+        ->assertSeeInOrder([
+            '24–30 Januari 2027',
+            'GOR Darma Ayu, Kabupaten Indramayu, Jawa Barat',
+            'logo-kaina.jpg',
+            'logo-perbasi.jpg',
+        ]);
+
+    $content = (string) $response->getContent();
+
+    // The date is plain text now: the accent badge pill is gone from the hero.
+    expect($content)
+        ->not->toContain('rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-5 bg-accent-soft')
+        // The hero logos render at the enlarged 2xl size.
+        ->toContain('height: clamp(4.5rem, 4rem + 2vw, 5.5rem)');
 });
 
 test('livewire portal dashboard supports live pricing, service steppers, and document filter', function () {

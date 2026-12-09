@@ -20,6 +20,7 @@
         'sm' => ['primary' => '28px', 'other' => '24px', 'pad' => 'p-1', 'rounded' => 'rounded-lg', 'label' => 'text-[10px]'],
         'lg' => ['primary' => 'clamp(3rem, 2.5rem + 2vw, 4rem)', 'other' => 'clamp(2.25rem, 2rem + 1.5vw, 2.75rem)', 'pad' => 'p-1.5 sm:p-2', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
         'xl' => ['primary' => '64px', 'other' => '44px', 'pad' => 'p-2 sm:p-2.5', 'rounded' => 'rounded-2xl', 'label' => 'text-xs'],
+        '2xl' => ['primary' => 'clamp(4.5rem, 4rem + 2vw, 5.5rem)', 'other' => 'clamp(3rem, 2.75rem + 1.5vw, 3.75rem)', 'pad' => 'p-2 sm:p-2.5', 'rounded' => 'rounded-2xl', 'label' => 'text-sm'],
         default => ['primary' => '40px', 'other' => '32px', 'pad' => 'p-1.5', 'rounded' => 'rounded-xl', 'label' => 'text-[11px]'],
     };
 

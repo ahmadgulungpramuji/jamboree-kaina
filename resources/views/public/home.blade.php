@@ -63,13 +63,16 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
                 {{-- Left: Editorial Statement & Primary Actions --}}
                 <div class="lg:col-span-7 space-y-6 lg:pt-4">
-                    <div class="inline-flex flex-wrap items-center gap-2 text-xs font-semibold text-ink-muted">
-                        <x-ui.badge tone="accent" :dot="true">{{ $dateRangeText }}</x-ui.badge>
-                        <span class="text-ink-subtle" aria-hidden="true">&middot;</span>
-                        <span>{{ $venue }}</span>
-                    </div>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-4 sm:gap-x-8">
+                        <div class="space-y-1">
+                            <p class="text-base sm:text-lg font-bold text-ink tabular-nums">{{ $dateRangeText }}</p>
+                            <p class="text-sm text-ink-muted">{{ $venue }}</p>
+                        </div>
 
-                    <x-ui.brand-logos size="lg" show-labels class="brand-logo-enter" />
+                        <span class="hidden sm:block h-12 w-px bg-line" aria-hidden="true"></span>
+
+                        <x-ui.brand-logos size="2xl" show-labels class="brand-logo-enter" />
+                    </div>
 
                     <h1 class="display-heading text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-ink">
                         Basketball Jamboree <span class="text-accent">Kaina Indonesia</span> 2027
