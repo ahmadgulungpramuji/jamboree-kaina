@@ -117,6 +117,8 @@
 <body>
     <div class="accent-bar"></div>
 
+    @include('pdf.partials.brand-header')
+
     <div class="header">
         <h1>Basket Bersaudara Kaina Indonesia</h1>
         <h2>Basketball Jamboree Kaina Indonesia 2027</h2>

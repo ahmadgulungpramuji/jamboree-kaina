@@ -169,6 +169,8 @@
 <body>
     <div class="accent-bar"></div>
 
+    @include('pdf.partials.brand-header')
+
     <table class="header-table">
         <tr>
             <td style="vertical-align: top; padding-bottom: 12px;">

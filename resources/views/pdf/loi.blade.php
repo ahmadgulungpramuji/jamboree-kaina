@@ -212,6 +212,8 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.brand-header')
+
     <div class="doc-running-header">
         {{ strtoupper($tournament->name) }} &nbsp;|&nbsp; BERKAS UNDANGAN &amp; REKRUTMEN TIM
     </div>
