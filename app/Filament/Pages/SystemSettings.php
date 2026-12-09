@@ -44,6 +44,7 @@ class SystemSettings extends Page
 
     public ?string $accent_color = '#ea580c';
 
+    /** @var string|array<int, string>|null */
     public string|array|null $logo_path = null;
 
     public ?int $retention_days = 30;
