@@ -625,6 +625,49 @@ class Dashboard extends Component
             ->whereIn('id', array_keys($counts))
             ->get();
 
+        $categoriesById = $selectedCats->keyBy('id');
+        $estimateErrors = [];
+
+        foreach ($counts as $catId => $count) {
+            $category = $categoriesById->get($catId);
+            if (! $category || $category->max_players <= 0) {
+                continue;
+            }
+
+            for ($slotIdx = 0; $slotIdx < $count; $slotIdx++) {
+                $value = $this->teamEstimatedPlayers[$catId][$slotIdx] ?? null;
+                if ($value !== null && (int) $value > $category->max_players) {
+                    $label = $count > 1 ? $category->display_name.' · Tim '.chr(65 + $slotIdx) : $category->display_name;
+                    $estimateErrors[] = sprintf(
+                        '%s: maksimal %d pemain (diisi %d).',
+                        $label,
+                        $category->max_players,
+                        (int) $value
+                    );
+                }
+            }
+
+            // Jalur legacy hanya dipakai bila slot 0 tidak terisi (sama seperti perhitungan di bawah).
+            if ($count === 1 && ! array_key_exists(0, $this->teamEstimatedPlayers[$catId] ?? [])) {
+                $legacy = $this->estimatedPlayersByCategory[$catId] ?? null;
+                if ($legacy !== null && (int) $legacy > $category->max_players) {
+                    $estimateErrors[] = sprintf(
+                        '%s: maksimal %d pemain (diisi %d).',
+                        $category->display_name,
+                        $category->max_players,
+                        (int) $legacy
+                    );
+                }
+            }
+        }
+
+        if ($estimateErrors !== []) {
+            $this->addError('teamEstimatedPlayers', 'Perkiraan jumlah pemain melebihi batas kategori: '.implode(' ', $estimateErrors));
+            $this->dispatch('toast', type: 'error', message: 'Perkiraan jumlah pemain melebihi batas kategori.');
+
+            return;
+        }
+
         $levelFlags = $selectedCats
             ->map(fn (Category $c): string => $c->level->value)
             ->unique()

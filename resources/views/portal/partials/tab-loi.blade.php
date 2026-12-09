@@ -99,6 +99,16 @@
                 }
             }
         },
+        getSlotMax(catId) {
+            const numId = Number(catId);
+            const max = parseInt(this.categoryMeta[numId]?.maxPlayers ?? 99, 10);
+            return Number.isFinite(max) && max > 0 ? Math.min(99, max) : 99;
+        },
+        getSlotMin(catId) {
+            const numId = Number(catId);
+            const min = parseInt(this.categoryMeta[numId]?.minPlayers ?? 0, 10);
+            return Number.isFinite(min) && min > 0 ? min : 0;
+        },
         getSlotPlayers(catId, slotIdx = 0) {
             if (catId === null || catId === undefined) return null;
             const catMap = (this.teamPlayers || {})[catId] ?? (this.teamPlayers || {})[String(catId)] ?? {};
@@ -108,6 +118,11 @@
         setSlotPlayers(catId, slotIdx, val) {
             if (catId === null || catId === undefined) return;
             const numId = Number(catId);
+            if (val !== null && val !== '' && val !== undefined) {
+                const numeric = parseInt(val, 10);
+                val = Number.isFinite(numeric) ? Math.min(this.getSlotMax(numId), Math.max(0, numeric)) : null;
+                if (val === 0) val = null;
+            }
             const prevCatMap = (this.teamPlayers || {})[numId] ?? (this.teamPlayers || {})[String(numId)] ?? {};
             this.teamPlayers = {
                 ...(this.teamPlayers || {}),
@@ -117,8 +132,9 @@
                 },
             };
         },
-        stepSlot(catId, slotIdx, delta, max = 99) {
-            const next = Math.min(max, Math.max(0, this.toInt(this.getSlotPlayers(catId, slotIdx)) + delta));
+        stepSlot(catId, slotIdx, delta, max = null) {
+            const limit = max ?? this.getSlotMax(catId);
+            const next = Math.min(limit, Math.max(0, this.toInt(this.getSlotPlayers(catId, slotIdx)) + delta));
             this.setSlotPlayers(catId, slotIdx, next === 0 ? null : next);
         },
         step(field, delta, max = 99) {
@@ -150,7 +166,8 @@
             this.modalLevelKey = levelKey;
             this.modalLevelLabel = levelLabel;
             this.modalMinPlayers = minPlayers;
-            this.modalMaxPlayers = maxPlayers;
+            const normalizedMax = parseInt(maxPlayers, 10);
+            this.modalMaxPlayers = Number.isFinite(normalizedMax) && normalizedMax > 0 ? Math.min(99, normalizedMax) : 99;
             this.playerModalOpen = true;
         },
         cancelModalSelection() {
@@ -165,7 +182,7 @@
         },
         get quickPresets() {
             return [...new Set([this.modalMinPlayers, 10, this.modalMaxPlayers])]
-                .filter((n) => Number.isFinite(n) && n > 0 && n <= 99)
+                .filter((n) => Number.isFinite(n) && n > 0 && n <= 99 && n <= this.modalMaxPlayers)
                 .sort((a, b) => a - b);
         },
         get totalTeams() {
@@ -762,6 +779,9 @@
                 <p class="text-xs text-ink-muted mt-0.5" x-show="totalTeams === 0">
                     Pilih minimal satu kategori di atas untuk mengisi perkiraan jumlah atlet.
                 </p>
+                @error('teamEstimatedPlayers')
+                    <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-2">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" x-show="totalTeams > 0" x-cloak>
@@ -793,7 +813,7 @@
                                 <div class="inline-flex items-center rounded-xl border border-line-strong bg-surface p-1 gap-1 shrink-0">
                                     <button
                                         type="button"
-                                        @click="stepSlot({{ $cat->id }}, slotIdx, -1, 99)"
+                                        @click="stepSlot({{ $cat->id }}, slotIdx, -1, getSlotMax({{ $cat->id }}))"
                                         :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) <= 0"
                                         aria-label="Kurangi perkiraan pemain"
                                         class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
@@ -803,20 +823,26 @@
                                         inputmode="numeric"
                                         pattern="[0-9]*"
                                         :value="getSlotPlayers({{ $cat->id }}, slotIdx) ?? ''"
-                                        @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers({{ $cat->id }}, slotIdx, v); $event.target.value = v ?? ''"
+                                        @input="const max = getSlotMax({{ $cat->id }}); const v = clamp($event.target.value, 0, max); setSlotPlayers({{ $cat->id }}, slotIdx, v); $event.target.value = v ?? ''"
                                         placeholder="0"
                                         aria-label="Perkiraan jumlah pemain"
                                         class="w-11 h-10 rounded-lg border border-line bg-surface text-center text-sm font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
                                     />
                                     <button
                                         type="button"
-                                        @click="stepSlot({{ $cat->id }}, slotIdx, 1, 99)"
-                                        :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) >= 99"
+                                        @click="stepSlot({{ $cat->id }}, slotIdx, 1, getSlotMax({{ $cat->id }}))"
+                                        :disabled="toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) >= getSlotMax({{ $cat->id }})"
                                         aria-label="Tambah perkiraan pemain"
                                         class="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface-muted/60 border border-line text-ink font-bold text-base transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
                                     >+</button>
                                 </div>
                             </div>
+                            <p
+                                class="text-[11px] font-semibold text-amber-600 dark:text-amber-400"
+                                x-show="getSlotMin({{ $cat->id }}) > 0 && toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) > 0 && toInt(getSlotPlayers({{ $cat->id }}, slotIdx)) < getSlotMin({{ $cat->id }})"
+                                x-cloak
+                                x-text="'Di bawah minimum ' + getSlotMin({{ $cat->id }}) + ' pemain (perkiraan saja, belum memblokir pengiriman).'"
+                            ></p>
                         </div>
                     </template>
                 @endforeach
@@ -932,7 +958,7 @@
                     <div class="inline-flex items-center rounded-2xl border border-line-strong bg-surface p-1.5 gap-2">
                         <button
                             type="button"
-                            @click="stepSlot(modalCatId, modalSlotIdx, -1, 99)"
+                            @click="stepSlot(modalCatId, modalSlotIdx, -1, modalMaxPlayers)"
                             :disabled="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) <= 0"
                             aria-label="Kurangi perkiraan pemain"
                             class="pressable inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-muted/70 border border-line text-ink font-bold text-xl transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
@@ -942,15 +968,15 @@
                             inputmode="numeric"
                             pattern="[0-9]*"
                             :value="getSlotPlayers(modalCatId, modalSlotIdx) ?? ''"
-                            @input="const v = clamp($event.target.value, 0, 99); setSlotPlayers(modalCatId, modalSlotIdx, v); $event.target.value = v ?? ''"
+                            @input="const v = clamp($event.target.value, 0, modalMaxPlayers); setSlotPlayers(modalCatId, modalSlotIdx, v); $event.target.value = v ?? ''"
                             placeholder="0"
                             aria-label="Input perkiraan jumlah pemain"
                             class="w-20 h-12 rounded-xl border border-line bg-surface text-center text-xl font-extrabold text-ink tabular-nums focus:outline-none focus:border-accent"
                         />
                         <button
                             type="button"
-                            @click="stepSlot(modalCatId, modalSlotIdx, 1, 99)"
-                            :disabled="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) >= 99"
+                            @click="stepSlot(modalCatId, modalSlotIdx, 1, modalMaxPlayers)"
+                            :disabled="toInt(getSlotPlayers(modalCatId, modalSlotIdx)) >= modalMaxPlayers"
                             aria-label="Tambah perkiraan pemain"
                             class="pressable inline-flex h-12 w-12 items-center justify-center rounded-xl bg-surface-muted/70 border border-line text-ink font-bold text-xl transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-muted"
                         >+</button>

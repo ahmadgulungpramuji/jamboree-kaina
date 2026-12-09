@@ -115,6 +115,42 @@ class SubmitLoi
             }
         }
 
+        foreach ($targetCounts as $catId => $count) {
+            $category = $categoriesById->get($catId);
+            if (! $category || $category->max_players <= 0) {
+                continue;
+            }
+
+            for ($slotIdx = 0; $slotIdx < $count; $slotIdx++) {
+                $value = $slotEstimates[$catId][$slotIdx] ?? null;
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                if ((int) $value > $category->max_players) {
+                    throw ValidationException::withMessages([
+                        'teamEstimatedPlayers' => sprintf(
+                            'Perkiraan jumlah pemain untuk %s melebihi batas maksimal %d orang.',
+                            $category->display_name,
+                            $category->max_players
+                        ),
+                    ]);
+                }
+            }
+
+            if ($count === 1 && ! array_key_exists(0, $slotEstimates[$catId] ?? [])) {
+                $legacy = $categoryEstimates[$catId] ?? null;
+                if ($legacy !== null && $legacy !== '' && (int) $legacy > $category->max_players) {
+                    throw ValidationException::withMessages([
+                        'teamEstimatedPlayers' => sprintf(
+                            'Perkiraan jumlah pemain untuk %s melebihi batas maksimal %d orang.',
+                            $category->display_name,
+                            $category->max_players
+                        ),
+                    ]);
+                }
+            }
+        }
+
         if (! empty($schoolData)) {
             $schoolUpdate = array_filter([
                 'name' => $schoolData['name'] ?? null,
