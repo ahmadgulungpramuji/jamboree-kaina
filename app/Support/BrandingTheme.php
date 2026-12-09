@@ -36,12 +36,13 @@ final class BrandingTheme
      *     committee_phone: string,
      *     committee_phone_wa: string,
      *     committee_email: string,
+     *     socials: array<string, string>,
      * }
      */
     public static function current(): array
     {
         try {
-            /** @var array{accent: string, accent_hover: string, accent_soft: string, accent_border: string, accent_fg: string, accent_rgb: string, committee_phone: string, committee_phone_wa: string, committee_email: string} $resolved */
+            /** @var array{accent: string, accent_hover: string, accent_soft: string, accent_border: string, accent_fg: string, accent_rgb: string, committee_phone: string, committee_phone_wa: string, committee_email: string, socials: array<string, string>} $resolved */
             $resolved = Cache::remember(self::CACHE_KEY, 300, static fn (): array => self::resolveFromSettings());
 
             return $resolved;
@@ -225,6 +226,7 @@ final class BrandingTheme
      *     committee_phone: string,
      *     committee_phone_wa: string,
      *     committee_email: string,
+     *     socials: array<string, string>,
      * }
      */
     private static function resolveFromSettings(): array
@@ -233,20 +235,30 @@ final class BrandingTheme
             $rawAccent = (string) Setting::get('branding.accent_color', self::DEFAULT_ACCENT);
             $phone = trim((string) Setting::get('contact.committee_phone', self::DEFAULT_PHONE));
             $email = trim((string) Setting::get('contact.committee_email', self::DEFAULT_EMAIL));
+            $socials = array_filter([
+                'facebook' => trim((string) Setting::get('contact.social_facebook', '')),
+                'instagram' => trim((string) Setting::get('contact.social_instagram', '')),
+                'tiktok' => trim((string) Setting::get('contact.social_tiktok', '')),
+                'youtube' => trim((string) Setting::get('contact.social_youtube', '')),
+                'x' => trim((string) Setting::get('contact.social_x', '')),
+            ], static fn (string $url): bool => $url !== '');
         } catch (Throwable) {
             $rawAccent = self::DEFAULT_ACCENT;
             $phone = self::DEFAULT_PHONE;
             $email = self::DEFAULT_EMAIL;
+            $socials = [];
         }
 
         return self::buildPalette(
             self::normalizeHex($rawAccent),
             $phone !== '' ? $phone : self::DEFAULT_PHONE,
             $email !== '' ? $email : self::DEFAULT_EMAIL,
+            $socials,
         );
     }
 
     /**
+     * @param  array<string, string>  $socials
      * @return array{
      *     accent: string,
      *     accent_hover: string,
@@ -257,9 +269,10 @@ final class BrandingTheme
      *     committee_phone: string,
      *     committee_phone_wa: string,
      *     committee_email: string,
+     *     socials: array<string, string>,
      * }
      */
-    private static function buildPalette(string $hex, string $phone, string $email): array
+    private static function buildPalette(string $hex, string $phone, string $email, array $socials = []): array
     {
         [$r, $g, $b] = self::hexToRgb($hex);
 
@@ -283,6 +296,7 @@ final class BrandingTheme
             'committee_phone' => $phone,
             'committee_phone_wa' => self::formatWhatsAppNumber($phone),
             'committee_email' => $email,
+            'socials' => $socials,
         ];
     }
 

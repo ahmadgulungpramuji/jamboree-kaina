@@ -19,6 +19,7 @@ use App\Models\Category;
 use App\Models\Registration;
 use App\Models\School;
 use App\Models\ServicePackage;
+use App\Models\Setting;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
@@ -61,6 +62,46 @@ test('committee cannot access system settings and bill simulation pages', functi
         ->and(BillSimulation::canAccess())->toBeFalse();
     $this->get(SystemSettings::getUrl())->assertForbidden();
     $this->get(BillSimulation::getUrl())->assertForbidden();
+});
+
+test('super admin can save committee social media settings', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $this->actingAs($admin, 'admin');
+
+    Livewire::test(SystemSettings::class)
+        ->fillForm([
+            'social_facebook' => 'https://facebook.com/jamboreekaina',
+            'social_instagram' => 'https://instagram.com/jamboreekaina',
+            'social_tiktok' => 'https://tiktok.com/@jamboreekaina',
+            'social_youtube' => 'https://youtube.com/@jamboreekaina',
+            'social_x' => 'https://x.com/jamboreekaina',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::get('contact.social_facebook'))->toBe('https://facebook.com/jamboreekaina')
+        ->and(Setting::get('contact.social_instagram'))->toBe('https://instagram.com/jamboreekaina')
+        ->and(Setting::get('contact.social_tiktok'))->toBe('https://tiktok.com/@jamboreekaina')
+        ->and(Setting::get('contact.social_youtube'))->toBe('https://youtube.com/@jamboreekaina')
+        ->and(Setting::get('contact.social_x'))->toBe('https://x.com/jamboreekaina');
+});
+
+test('committee social media settings require valid urls', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $this->actingAs($admin, 'admin');
+
+    Livewire::test(SystemSettings::class)
+        ->fillForm([
+            'social_instagram' => 'bukan-url',
+        ])
+        ->call('save')
+        ->assertHasFormErrors(['social_instagram']);
+
+    expect(Setting::get('contact.social_instagram', ''))->toBe('');
 });
 
 test('branding theme validates accent contrast ratio', function () {

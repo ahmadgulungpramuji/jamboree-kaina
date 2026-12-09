@@ -37,13 +37,20 @@ test('branding theme reads settings and computes accessible foreground contrast'
     Setting::set('branding.accent_color', '#1D4ED8', 'branding');
     Setting::set('contact.committee_phone', '081999888777', 'contact');
     Setting::set('contact.committee_email', 'halo@kaina.id', 'contact');
+    Setting::set('contact.social_instagram', 'https://instagram.com/jamboreekaina', 'contact');
+    Setting::set('contact.social_tiktok', 'https://tiktok.com/@jamboreekaina', 'contact');
+    Setting::set('contact.social_facebook', '', 'contact');
     BrandingTheme::forgetCache();
 
     $darkAccentTheme = BrandingTheme::current();
     expect($darkAccentTheme['accent'])->toBe('#1D4ED8')
         ->and($darkAccentTheme['accent_fg'])->toBe('#FFFFFF')
         ->and($darkAccentTheme['committee_phone_wa'])->toBe('6281999888777')
-        ->and($darkAccentTheme['committee_email'])->toBe('halo@kaina.id');
+        ->and($darkAccentTheme['committee_email'])->toBe('halo@kaina.id')
+        ->and($darkAccentTheme['socials'])
+        ->toHaveKey('instagram', 'https://instagram.com/jamboreekaina')
+        ->toHaveKey('tiktok', 'https://tiktok.com/@jamboreekaina')
+        ->not->toHaveKey('facebook');
 
     Setting::set('branding.accent_color', '#FACC15', 'branding');
     BrandingTheme::forgetCache();
@@ -51,6 +58,28 @@ test('branding theme reads settings and computes accessible foreground contrast'
     $lightAccentTheme = BrandingTheme::current();
     expect($lightAccentTheme['accent'])->toBe('#FACC15')
         ->and($lightAccentTheme['accent_fg'])->toBe('#111113');
+});
+
+test('home page footer shows configured committee social media links', function () {
+    Setting::set('contact.social_instagram', 'https://instagram.com/jamboreekaina', 'contact');
+    Setting::set('contact.social_tiktok', 'https://tiktok.com/@jamboreekaina', 'contact');
+    BrandingTheme::forgetCache();
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertSee('https://instagram.com/jamboreekaina', false)
+        ->assertSee('https://tiktok.com/@jamboreekaina', false)
+        ->assertSee('Jamboree Kaina di Instagram')
+        ->assertSee('Jamboree Kaina di TikTok');
+});
+
+test('home page footer hides social media links when none are configured', function () {
+    BrandingTheme::forgetCache();
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertDontSee('instagram.com')
+        ->assertDontSee('Sosial media resmi panitia');
 });
 
 test('redesigned public and auth pages render with branding tokens and without admin leaks', function () {

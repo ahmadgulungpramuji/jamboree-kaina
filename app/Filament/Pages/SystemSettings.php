@@ -49,18 +49,38 @@ class SystemSettings extends Page
 
     public ?string $committee_email = 'panitia@jamboreekaina.id';
 
+    public ?string $social_facebook = null;
+
+    public ?string $social_instagram = null;
+
+    public ?string $social_tiktok = null;
+
+    public ?string $social_youtube = null;
+
+    public ?string $social_x = null;
+
     public function mount(): void
     {
         $this->accent_color = (string) Setting::get('branding.accent_color', '#ea580c');
         $this->retention_days = (int) Setting::get('privacy.retention_days', 30);
         $this->committee_phone = (string) Setting::get('contact.committee_phone', '081234567890');
         $this->committee_email = (string) Setting::get('contact.committee_email', 'panitia@jamboreekaina.id');
+        $this->social_facebook = (string) Setting::get('contact.social_facebook', '');
+        $this->social_instagram = (string) Setting::get('contact.social_instagram', '');
+        $this->social_tiktok = (string) Setting::get('contact.social_tiktok', '');
+        $this->social_youtube = (string) Setting::get('contact.social_youtube', '');
+        $this->social_x = (string) Setting::get('contact.social_x', '');
 
         $this->getSchema('form')?->fill([
             'accent_color' => $this->accent_color,
             'retention_days' => $this->retention_days,
             'committee_phone' => $this->committee_phone,
             'committee_email' => $this->committee_email,
+            'social_facebook' => $this->social_facebook,
+            'social_instagram' => $this->social_instagram,
+            'social_tiktok' => $this->social_tiktok,
+            'social_youtube' => $this->social_youtube,
+            'social_x' => $this->social_x,
         ]);
     }
 
@@ -98,7 +118,7 @@ class SystemSettings extends Page
                         ]),
                     ]),
                 Section::make('Informasi Narahubung Panitia')
-                    ->description('Kontak resmi yang ditampilkan kepada pendaftar di portal.')
+                    ->description('Kontak resmi dan tautan sosial media yang ditampilkan kepada pendaftar di portal.')
                     ->schema([
                         Grid::make(2)->schema([
                             TextInput::make('committee_phone')
@@ -109,6 +129,33 @@ class SystemSettings extends Page
                                 ->label('Email Resmi Panitia')
                                 ->email()
                                 ->required(),
+                        ]),
+                        Grid::make(2)->schema([
+                            TextInput::make('social_facebook')
+                                ->label('Facebook')
+                                ->url()
+                                ->placeholder('https://facebook.com/namaakun')
+                                ->helperText('Opsional. Kosongkan jika tidak digunakan.'),
+                            TextInput::make('social_instagram')
+                                ->label('Instagram')
+                                ->url()
+                                ->placeholder('https://instagram.com/namaakun')
+                                ->helperText('Opsional. Kosongkan jika tidak digunakan.'),
+                            TextInput::make('social_tiktok')
+                                ->label('TikTok')
+                                ->url()
+                                ->placeholder('https://tiktok.com/@namaakun')
+                                ->helperText('Opsional. Kosongkan jika tidak digunakan.'),
+                            TextInput::make('social_youtube')
+                                ->label('YouTube')
+                                ->url()
+                                ->placeholder('https://youtube.com/@namaakun')
+                                ->helperText('Opsional. Kosongkan jika tidak digunakan.'),
+                            TextInput::make('social_x')
+                                ->label('X (Twitter)')
+                                ->url()
+                                ->placeholder('https://x.com/namaakun')
+                                ->helperText('Opsional. Kosongkan jika tidak digunakan.'),
                         ]),
                     ]),
             ]);
@@ -126,6 +173,11 @@ class SystemSettings extends Page
         Setting::set('privacy.retention_days', (int) ($data['retention_days'] ?? 30), 'privacy', $user->id);
         Setting::set('contact.committee_phone', $data['committee_phone'] ?? '081234567890', 'contact', $user->id);
         Setting::set('contact.committee_email', $data['committee_email'] ?? 'panitia@jamboreekaina.id', 'contact', $user->id);
+        Setting::set('contact.social_facebook', $data['social_facebook'] ?? '', 'contact', $user->id);
+        Setting::set('contact.social_instagram', $data['social_instagram'] ?? '', 'contact', $user->id);
+        Setting::set('contact.social_tiktok', $data['social_tiktok'] ?? '', 'contact', $user->id);
+        Setting::set('contact.social_youtube', $data['social_youtube'] ?? '', 'contact', $user->id);
+        Setting::set('contact.social_x', $data['social_x'] ?? '', 'contact', $user->id);
 
         BrandingTheme::forgetCache();
 

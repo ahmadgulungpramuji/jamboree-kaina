@@ -303,13 +303,41 @@
     </main>
 
     <footer class="border-t border-line bg-surface py-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))]">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-muted">
-            <x-ui.brand-logos size="md" tone="muted" />
-            <p>&copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia. Seluruh hak cipta dilindungi.</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <a href="{{ route('schedule.index') }}" class="hover:text-ink transition">Jadwal &amp; Klasemen</a>
-                <a href="mailto:{{ $theme['committee_email'] }}" class="hover:text-ink transition">{{ $theme['committee_email'] }}</a>
-                <a href="https://wa.me/{{ $theme['committee_phone_wa'] }}" target="_blank" rel="noopener noreferrer" class="hover:text-ink transition tabular-nums">{{ $theme['committee_phone'] }}</a>
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-xs text-ink-muted">
+            <div class="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+                <x-ui.brand-logos size="md" tone="muted" />
+                @if (! empty($theme['socials']))
+                    @php
+                        $socialLabels = [
+                            'facebook' => 'Facebook',
+                            'instagram' => 'Instagram',
+                            'tiktok' => 'TikTok',
+                            'youtube' => 'YouTube',
+                            'x' => 'X (Twitter)',
+                        ];
+                    @endphp
+                    <div class="flex items-center gap-1.5" aria-label="Sosial media resmi panitia">
+                        @foreach ($theme['socials'] as $platform => $url)
+                            <a
+                                href="{{ $url }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Jamboree Kaina di {{ $socialLabels[$platform] ?? ucfirst($platform) }}"
+                                class="pressable inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink-muted transition hover:border-accent-border hover:text-accent"
+                            >
+                                <x-ui.social-icon :platform="$platform" class="h-4 w-4" />
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+            <div class="mt-4 flex flex-col items-center justify-between gap-3 border-t border-line pt-4 text-center sm:flex-row sm:text-left">
+                <p>&copy; {{ date('Y') }} Basketball Jamboree Kaina Indonesia. Seluruh hak cipta dilindungi.</p>
+                <div class="flex flex-wrap items-center justify-center gap-4">
+                    <a href="{{ route('schedule.index') }}" class="hover:text-ink transition">Jadwal &amp; Klasemen</a>
+                    <a href="mailto:{{ $theme['committee_email'] }}" class="hover:text-ink transition">{{ $theme['committee_email'] }}</a>
+                    <a href="https://wa.me/{{ $theme['committee_phone_wa'] }}" target="_blank" rel="noopener noreferrer" class="hover:text-ink transition tabular-nums">{{ $theme['committee_phone'] }}</a>
+                </div>
             </div>
         </div>
     </footer>
