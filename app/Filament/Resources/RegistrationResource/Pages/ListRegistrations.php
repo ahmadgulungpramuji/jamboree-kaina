@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\RegistrationResource\Pages;
 
+use App\Enums\TournamentStatus;
 use App\Filament\Resources\RegistrationResource;
 use App\Models\Tournament;
 use Filament\Actions\Action;
@@ -15,7 +16,10 @@ class ListRegistrations extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        $tournament = Tournament::query()->where('is_active', true)->first() ?? Tournament::query()->first();
+        $tournament = Tournament::query()
+            ->where('status', TournamentStatus::PUBLISHED)
+            ->first()
+            ?? Tournament::query()->first();
 
         return [
             Action::make('exportExcel')

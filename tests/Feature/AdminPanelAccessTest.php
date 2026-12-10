@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
 use App\Filament\Pages\BillSimulation;
 use App\Filament\Pages\Dashboard;
@@ -11,6 +12,7 @@ use App\Filament\Resources\DiscountRuleResource;
 use App\Filament\Resources\DocumentTemplateResource;
 use App\Filament\Resources\PaymentAccountResource;
 use App\Filament\Resources\RegistrationResource;
+use App\Filament\Resources\RegistrationResource\Pages\ListRegistrations;
 use App\Filament\Resources\SchoolResource;
 use App\Filament\Resources\ServicePackageResource;
 use App\Filament\Resources\TeamVerificationResource;
@@ -50,6 +52,20 @@ test('super admin can access all admin foundation resources and simulation', fun
     $this->get(SystemSettings::getUrl())->assertSuccessful();
     $this->get(RegistrationResource::getUrl('index'))->assertSuccessful();
     $this->get(TeamVerificationResource::getUrl('index'))->assertSuccessful();
+});
+
+test('registration list selects the published tournament for the export action', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $this->actingAs($admin, 'admin');
+
+    Tournament::factory()->create(['status' => TournamentStatus::ARCHIVED]);
+    $published = Tournament::factory()->create(['status' => TournamentStatus::PUBLISHED]);
+
+    Livewire::test(ListRegistrations::class)
+        ->assertActionExists('exportExcel')
+        ->assertActionHasUrl('exportExcel', route('admin.export.registrations', $published));
 });
 
 test('committee cannot access system settings and bill simulation pages', function () {
