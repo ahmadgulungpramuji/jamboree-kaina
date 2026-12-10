@@ -168,8 +168,8 @@ class RegistrationResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading('Terbitkan Invoice Tagihan')
                     ->modalDescription('Sistem akan mengambil snapshot aturan harga saat ini untuk menghasilkan invoice resmi.')
-                    ->action(function (Registration $record, GenerateInvoice $action) {
-                        $invoice = $action->execute($record);
+                    ->action(function (Registration $record, GenerateInvoice $generateInvoice) {
+                        $invoice = $generateInvoice->execute($record);
                         Notification::make()
                             ->title('Invoice Berhasil Diterbitkan')
                             ->body("Invoice {$invoice->invoice_number} telah diterbitkan untuk {$record->school->name}.")
@@ -194,12 +194,12 @@ class RegistrationResource extends Resource
                             ->required()
                             ->placeholder('Contoh: Penyesuaian diskon kontingen atau penambahan tim'),
                     ])
-                    ->action(function (Registration $record, array $data, RegenerateInvoice $action) {
+                    ->action(function (Registration $record, array $data, RegenerateInvoice $regenerateInvoice) {
                         $user = Filament::auth()->user();
                         abort_unless($user instanceof User && $user->hasRole(UserRole::SUPER_ADMIN->value), 403);
 
                         if ($record->latestInvoice) {
-                            $newInvoice = $action->execute($record->latestInvoice, $user, (string) $data['reason']);
+                            $newInvoice = $regenerateInvoice->execute($record->latestInvoice, $user, (string) $data['reason']);
                             Notification::make()
                                 ->title('Invoice Berhasil Diterbitkan Ulang')
                                 ->body("Invoice baru {$newInvoice->invoice_number} telah terbit menggantikan invoice lama.")
