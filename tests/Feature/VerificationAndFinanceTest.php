@@ -20,6 +20,7 @@ use App\Enums\TeamStatus;
 use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
 use App\Enums\VerificationStatus;
+use App\Filament\Resources\TeamVerificationResource;
 use App\Livewire\Portal\Dashboard;
 use App\Models\Category;
 use App\Models\Document;
@@ -37,6 +38,7 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\ServicePackageSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -237,6 +239,41 @@ test('verify team approves roster only when LOI confirmed, player documents appr
         ->and($approvedTeam->verified_by)->toBe($admin->id)
         ->and(RegistrationStage::fromRegistration($registration->fresh(['teams.players.documents', 'teams.category', 'latestInvoice'])))
         ->toBe(RegistrationStage::VERIFIED);
+});
+
+test('soft deleting a registration also soft deletes its teams and restores them together', function () {
+    $registration = Registration::factory()->create();
+    $team = Team::factory()->create(['registration_id' => $registration->id]);
+
+    $registration->delete();
+
+    expect($registration->trashed())->toBeTrue()
+        ->and(Team::withTrashed()->find($team->id)?->trashed())->toBeTrue();
+
+    $registration->restore();
+
+    expect($registration->fresh()?->trashed())->toBeFalse()
+        ->and(Team::find($team->id))->not->toBeNull();
+});
+
+test('verification queue tolerates a team whose registration was deleted', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::COMMITTEE->value);
+
+    $registration = Registration::factory()->create();
+    $team = Team::factory()->create(['registration_id' => $registration->id]);
+
+    // Simulate a legacy orphan team left behind by an earlier soft delete.
+    DB::table('registrations')->where('id', $registration->id)->update(['deleted_at' => now()]);
+
+    $unmet = app(VerifyTeam::class)->unmetRequirements($team->fresh());
+
+    expect($unmet)->toContain('Data pendaftaran sekolah tim ini tidak ditemukan atau sudah dihapus.')
+        ->and(app(EligibilityChecker::class)->check($team->fresh())['violations'])->not->toBeEmpty();
+
+    $this->actingAs($admin, 'admin');
+
+    $this->get(TeamVerificationResource::getUrl('index'))->assertSuccessful();
 });
 
 test('verify document updates status and note', function () {

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\DocumentType;
 use App\Enums\EligibilityStrictness;
+use App\Models\Category;
 use App\Models\Player;
 use App\Models\Team;
 
@@ -33,6 +34,18 @@ class EligibilityChecker
     public function check(Team $team): array
     {
         $category = $team->category;
+
+        if (! $category instanceof Category) {
+            return [
+                'is_eligible' => false,
+                'needs_review' => true,
+                'strictness' => EligibilityStrictness::BLOCK,
+                'violations' => ['Kategori tim tidak ditemukan atau sudah dihapus.'],
+                'warnings' => [],
+                'player_checks' => [],
+            ];
+        }
+
         $players = $team->players()->with('documents')->get();
         $officialsCount = $team->officials()->count();
 

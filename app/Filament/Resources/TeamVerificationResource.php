@@ -196,7 +196,11 @@ class TeamVerificationResource extends Resource
                     ->label('Cek Kelayakan')
                     ->icon('heroicon-o-magnifying-glass')
                     ->color('info')
-                    ->modalHeading(fn (Team $record): string => "Hasil Pengecekan Kelayakan: {$record->registration->school->name} ({$record->category->display_name})")
+                    ->modalHeading(fn (Team $record): string => sprintf(
+                        'Hasil Pengecekan Kelayakan: %s (%s)',
+                        $record->school_display_name,
+                        $record->display_name,
+                    ))
                     ->modalDescription(function (Team $record, EligibilityChecker $checker): string {
                         $result = $checker->check($record);
                         $summary = [];
@@ -231,7 +235,7 @@ class TeamVerificationResource extends Resource
                             $verifier->approve($record, $user);
                             Notification::make()
                                 ->title('Roster Tim Disetujui')
-                                ->body("Tim {$record->category->display_name} {$record->registration->school->name} telah diverifikasi sah.")
+                                ->body("Tim {$record->display_name} {$record->school_display_name} telah diverifikasi sah.")
                                 ->success()
                                 ->send();
                         } catch (ValidationException $e) {
@@ -282,7 +286,7 @@ class TeamVerificationResource extends Resource
                             ? CompetitionDivision::OPEN
                             : CompetitionDivision::INVITED;
                         $hadGroup = $record->tournament_group_id !== null;
-                        $hasInvoice = $record->registration->invoices()->exists();
+                        $hasInvoice = $record->registration?->invoices()->exists() ?? false;
 
                         $record->update([
                             'competition_division' => $newDivision,
