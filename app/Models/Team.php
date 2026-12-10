@@ -37,8 +37,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?Carbon $verified_at
  * @property-read string $display_name
  * @property-read string $school_display_name
- * @property Registration $registration
- * @property Category $category
+ * @property ?Registration $registration
+ * @property ?Category $category
  */
 class Team extends Model
 {
@@ -139,7 +139,8 @@ class Team extends Model
 
     public function getDisplayNameAttribute(): string
     {
-        $categoryName = $this->category->display_name;
+        $category = $this->getRelationValue('category');
+        $categoryName = $category instanceof Category ? $category->display_name : 'Kategori tidak ditemukan';
 
         return $this->team_label
             ? $categoryName.' · '.$this->team_label
@@ -148,7 +149,9 @@ class Team extends Model
 
     public function getSchoolDisplayNameAttribute(): string
     {
-        $schoolName = $this->registration->school->name;
+        $registration = $this->getRelationValue('registration');
+        $school = $registration instanceof Registration ? $registration->getRelationValue('school') : null;
+        $schoolName = $school instanceof School ? $school->name : 'Pendaftaran tidak ditemukan';
 
         return $this->team_label
             ? $schoolName.' ('.$this->team_label.')'

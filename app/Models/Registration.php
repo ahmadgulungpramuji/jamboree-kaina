@@ -150,6 +150,26 @@ class Registration extends Model
         return $this->morphMany(Document::class, 'documentable');
     }
 
+    /**
+     * Keep teams consistent with their parent registration, including soft deletes.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Registration $registration): void {
+            if ($registration->isForceDeleting()) {
+                $registration->teams()->forceDelete();
+
+                return;
+            }
+
+            $registration->teams()->delete();
+        });
+
+        static::restoring(function (Registration $registration): void {
+            $registration->teams()->onlyTrashed()->restore();
+        });
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

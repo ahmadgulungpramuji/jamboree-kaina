@@ -9,6 +9,8 @@ use App\Enums\InvoiceStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\TeamStatus;
 use App\Enums\VerificationStatus;
+use App\Models\Category;
+use App\Models\Registration;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -25,9 +27,18 @@ class VerifyTeam
         $team->loadMissing(['registration.latestInvoice', 'category', 'players.documents']);
 
         $errors = [];
+        $registration = $team->registration;
 
-        if ($team->registration->status !== RegistrationStatus::CONFIRMED) {
-            $errors[] = 'LOI pendaftaran sekolah belum berstatus Dikonfirmasi.';
+        if (! $registration instanceof Registration) {
+            $errors[] = 'Data pendaftaran sekolah tim ini tidak ditemukan atau sudah dihapus.';
+        } else {
+            if ($registration->status !== RegistrationStatus::CONFIRMED) {
+                $errors[] = 'LOI pendaftaran sekolah belum berstatus Dikonfirmasi.';
+            }
+
+            if ($registration->latestInvoice?->status !== InvoiceStatus::PAID) {
+                $errors[] = 'Tagihan/invoice pendaftaran belum berstatus Lunas.';
+            }
         }
 
         if (! in_array($team->status, [TeamStatus::ROSTER_SUBMITTED, TeamStatus::VERIFIED], true)) {
@@ -35,7 +46,8 @@ class VerifyTeam
         }
 
         $players = $team->players;
-        $minPlayers = max(1, (int) ($team->category->min_players ?? 1));
+        $category = $team->getRelationValue('category');
+        $minPlayers = max(1, (int) ($category instanceof Category ? $category->min_players : 1));
         if ($players->count() < $minPlayers) {
             $errors[] = sprintf('Jumlah pemain (%d) belum memenuhi batas minimum kategori (%d orang).', $players->count(), $minPlayers);
         }
@@ -62,10 +74,6 @@ class VerifyTeam
                     implode(', ', $unapproved)
                 );
             }
-        }
-
-        if ($team->registration->latestInvoice?->status !== InvoiceStatus::PAID) {
-            $errors[] = 'Tagihan/invoice pendaftaran belum berstatus Lunas.';
         }
 
         return $errors;
