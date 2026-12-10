@@ -281,10 +281,27 @@ class TeamVerificationResource extends Resource
                         $newDivision = $record->competition_division === CompetitionDivision::INVITED
                             ? CompetitionDivision::OPEN
                             : CompetitionDivision::INVITED;
-                        $record->update(['competition_division' => $newDivision]);
+                        $hadGroup = $record->tournament_group_id !== null;
+                        $hasInvoice = $record->registration->invoices()->exists();
+
+                        $record->update([
+                            'competition_division' => $newDivision,
+                            'tournament_group_id' => null,
+                        ]);
+
+                        $body = "Tim {$record->school_display_name} dipindahkan ke {$newDivision->label()}.";
+
+                        if ($hadGroup) {
+                            $body .= ' Penempatan grup sebelumnya direset, silakan ulangi drawing grup.';
+                        }
+
+                        if ($hasInvoice) {
+                            $body .= ' Invoice yang sudah terbit tidak berubah; terbitkan ulang bila perlu.';
+                        }
+
                         Notification::make()
                             ->title('Divisi Tim Diperbarui')
-                            ->body("Tim {$record->school_display_name} dipindahkan ke {$newDivision->label()}.")
+                            ->body($body)
                             ->success()
                             ->send();
                     }),
@@ -305,12 +322,15 @@ class TeamVerificationResource extends Resource
                         ->action(function (Collection $records): void {
                             $records->each(function (Model $team): void {
                                 if ($team instanceof Team) {
-                                    $team->update(['competition_division' => CompetitionDivision::INVITED]);
+                                    $team->update([
+                                        'competition_division' => CompetitionDivision::INVITED,
+                                        'tournament_group_id' => null,
+                                    ]);
                                 }
                             });
                             Notification::make()
                                 ->title('Divisi Tim Diperbarui')
-                                ->body("{$records->count()} tim ditandai sebagai Divisi Undangan.")
+                                ->body("{$records->count()} tim ditandai sebagai Divisi Undangan. Drawing grup perlu diulang bila sebelumnya sudah dijalankan.")
                                 ->success()
                                 ->send();
                         }),
@@ -322,12 +342,15 @@ class TeamVerificationResource extends Resource
                         ->action(function (Collection $records): void {
                             $records->each(function (Model $team): void {
                                 if ($team instanceof Team) {
-                                    $team->update(['competition_division' => CompetitionDivision::OPEN]);
+                                    $team->update([
+                                        'competition_division' => CompetitionDivision::OPEN,
+                                        'tournament_group_id' => null,
+                                    ]);
                                 }
                             });
                             Notification::make()
                                 ->title('Divisi Tim Diperbarui')
-                                ->body("{$records->count()} tim ditandai sebagai Divisi Umum.")
+                                ->body("{$records->count()} tim ditandai sebagai Divisi Umum. Drawing grup perlu diulang bila sebelumnya sudah dijalankan.")
                                 ->success()
                                 ->send();
                         }),

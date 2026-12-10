@@ -11,6 +11,7 @@ use App\Enums\RegistrationStage;
 use App\Enums\RegistrationStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\RegistrationResource\Pages;
+use App\Models\Invitation;
 use App\Models\Registration;
 use App\Models\User;
 use BackedEnum;
@@ -18,6 +19,7 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -204,6 +206,70 @@ class RegistrationResource extends Resource
                                 ->success()
                                 ->send();
                         }
+                    }),
+                Action::make('linkInvitation')
+                    ->label('Tautkan Undangan')
+                    ->icon('heroicon-o-envelope-open')
+                    ->color('gray')
+                    ->visible(fn (Registration $record): bool => $record->invitation_id === null)
+                    ->form([
+                        Select::make('invitation_id')
+                            ->label('Undangan Sekolah')
+                            ->required()
+                            ->options(fn (Registration $record): array => Invitation::query()
+                                ->where('tournament_id', $record->tournament_id)
+                                ->where('school_id', $record->school_id)
+                                ->get()
+                                ->mapWithKeys(fn (Invitation $invitation): array => [
+                                    $invitation->id => ($invitation->letter_number ?: 'Undangan #'.$invitation->id)
+                                        .' — '.$invitation->status->label(),
+                                ])
+                                ->all())
+                            ->helperText('Mengubah jalur pendaftaran menjadi Jalur Undangan Prestasi. Divisi tim yang sudah ada tidak diubah otomatis.'),
+                    ])
+                    ->action(function (Registration $record, array $data): void {
+                        $invitation = Invitation::query()->find($data['invitation_id']);
+
+                        if ($invitation === null) {
+                            return;
+                        }
+
+                        $record->update([
+                            'invitation_id' => $invitation->id,
+                            'entry_path' => EntryPath::INVITED,
+                        ]);
+
+                        Notification::make()
+                            ->title('Undangan Ditautkan')
+                            ->body('Pendaftaran '.$record->school->name.' kini memakai Jalur Undangan Prestasi.')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('unlinkInvitation')
+                    ->label('Lepas Undangan')
+                    ->icon('heroicon-o-envelope')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Lepas tautan undangan')
+                    ->modalDescription('Jalur pendaftaran akan menjadi jalur umum. Divisi tim tetap seperti sekarang dan bisa diubah lewat menu Verifikasi Tim.')
+                    ->visible(function (Registration $record): bool {
+                        $user = Filament::auth()->user();
+
+                        return $record->invitation_id !== null
+                            && $user instanceof User
+                            && $user->hasRole(UserRole::SUPER_ADMIN->value);
+                    })
+                    ->action(function (Registration $record): void {
+                        $record->update([
+                            'invitation_id' => null,
+                            'entry_path' => EntryPath::OPEN,
+                        ]);
+
+                        Notification::make()
+                            ->title('Undangan Dilepas')
+                            ->body('Pendaftaran '.$record->school->name.' kini memakai jalur umum.')
+                            ->success()
+                            ->send();
                     }),
                 Action::make('downloadPdf')
                     ->label('Unduh PDF')

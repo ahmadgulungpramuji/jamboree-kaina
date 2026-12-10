@@ -231,6 +231,32 @@
     x-on:keydown.escape.window="playerModalOpen = false"
     class="space-y-6"
 >
+    {{-- Invitation banner (only shown to invited schools) --}}
+    @if (($invitation ?? null) !== null && $registration->entry_path === \App\Enums\EntryPath::INVITED)
+        @php
+            $invitedCategoryNames = collect($invitation->invited_category_ids ?? [])
+                ->map(fn ($id) => $categories->firstWhere('id', (int) $id)?->display_name)
+                ->filter()
+                ->values();
+        @endphp
+        <section class="rounded-[20px] border border-accent-border bg-accent-soft p-4 sm:p-5 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <x-ui.badge tone="accent" :dot="true">Undangan Jalur Prestasi</x-ui.badge>
+                @if ($invitation->suggested_pot)
+                    <x-ui.badge tone="warning">Prioritas {{ $invitation->suggested_pot->label() }}</x-ui.badge>
+                @endif
+            </div>
+            <p class="text-sm font-semibold text-ink">
+                Sekolah Anda terdaftar melalui jalur undangan prestasi.
+            </p>
+            <p class="text-xs sm:text-sm text-ink-muted">
+                Kategori yang diundang:
+                <strong class="text-ink">{{ $invitedCategoryNames->isNotEmpty() ? $invitedCategoryNames->implode(', ') : 'seluruh kategori yang dipilih' }}</strong>.
+                Tim pertama pada kategori tersebut otomatis mengikuti divisi undangan, tim tambahan mengikuti ketentuan panitia.
+            </p>
+        </section>
+    @endif
+
     {{-- Banner + PDF Download if LOI already saved --}}
     @if ($completionStats['loi_done'])
         <section class="surface-card rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-emerald-500/25 bg-emerald-500/5">

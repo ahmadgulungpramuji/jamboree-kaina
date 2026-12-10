@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SchoolResource\Pages;
+use App\Filament\Resources\SchoolResource\RelationManagers\RegistrantAccountsRelationManager;
 use App\Models\School;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -142,6 +143,13 @@ class SchoolResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RegistrantAccountsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -34,6 +35,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string $token
  * @property Tournament $tournament
  * @property School $school
+ * @property ?Registration $registration
  */
 #[ScopedBy([SchoolScope::class])]
 class Invitation extends Model
@@ -105,6 +107,14 @@ class Invitation extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(InvitationLog::class);
+    }
+
+    /**
+     * @return HasOne<Registration, $this>
+     */
+    public function registration(): HasOne
+    {
+        return $this->hasOne(Registration::class);
     }
 
     public function getMagicLinkUrlAttribute(): string

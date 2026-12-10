@@ -19,11 +19,14 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 ## Fase 2 — Undangan & Rekrutmen (Admin)
 - [x] CRUD sekolah, undangan, log follow-up, template pesan.
 - [x] Magic link undangan, generator surat PDF.
+- [x] Klaim undangan otomatis oleh sekolah (tautan → login → konfirmasi → LOI terisi), status klaim terlihat di panel admin.
+- [x] Kelola akun pendaftar per sekolah dari panel admin (tambah/lepas tautan, khusus super admin).
 
 ## Fase 3 — Portal Pendaftar
 - [x] Design tokens + layout publik + portal.
 - [x] Dashboard progres, LOI, tim, roster, validasi.
 - [x] Unggah berkas (disk privat), status verifikasi.
+- [x] Prefill LOI dari undangan, badge "Undangan Jalur Prestasi", portal tidak menampilkan label divisi untuk tim non-undangan.
 
 ## Fase 4 — Verifikasi & Keuangan
 - [x] Antrian verifikasi admin, tolak/setujui dengan catatan.

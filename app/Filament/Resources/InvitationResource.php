@@ -32,6 +32,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class InvitationResource extends Resource
@@ -49,6 +50,11 @@ class InvitationResource extends Resource
     protected static ?string $pluralModelLabel = 'Daftar Undangan Jalur Prestasi';
 
     protected static ?int $navigationSort = 4;
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['registration.teams', 'school.users']);
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -155,6 +161,23 @@ class InvitationResource extends Resource
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge(),
+                TextColumn::make('linked_accounts')
+                    ->label('Akun Pendaftar')
+                    ->state(function (Invitation $record): string {
+                        $accounts = $record->school->users->pluck('email');
+
+                        return $accounts->isEmpty() ? 'Belum ada akun' : $accounts->implode(', ');
+                    })
+                    ->placeholder('Belum ada akun')
+                    ->toggleable(),
+                TextColumn::make('registration.status')
+                    ->label('Status Pendaftaran')
+                    ->badge()
+                    ->placeholder('Belum ada'),
+                TextColumn::make('registration.teams_count')
+                    ->label('Jml Tim')
+                    ->state(fn (Invitation $record): int => $record->registration?->teams->count() ?? 0)
+                    ->alignCenter(),
                 TextColumn::make('suggested_pot')
                     ->label('Pot Seeding')
                     ->badge(),

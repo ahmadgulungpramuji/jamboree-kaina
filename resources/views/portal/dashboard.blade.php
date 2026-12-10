@@ -79,7 +79,9 @@
                 <div class="space-y-2">
                     <div class="flex flex-wrap items-center gap-2">
                         <x-ui.badge :tone="$regTone" :dot="true">{{ $registration->status->label() }}</x-ui.badge>
-                        <x-ui.badge tone="neutral">{{ $registration->entry_path->label() }}</x-ui.badge>
+                        @if ($registration->entry_path === \App\Enums\EntryPath::INVITED && $registration->invitation)
+                            <x-ui.badge tone="accent" :dot="true">Undangan Jalur Prestasi</x-ui.badge>
+                        @endif
                     </div>
                     <h1 class="section-heading text-2xl sm:text-3xl font-extrabold text-ink">{{ $displaySchoolName }}</h1>
                     <p class="text-xs sm:text-sm text-ink-muted">

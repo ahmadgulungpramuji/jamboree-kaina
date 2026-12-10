@@ -197,6 +197,18 @@ class SubmitLoi
             'loi_submitted_at' => $registration->loi_submitted_at ?? now(),
         ]);
 
+        // Mark the originating invitation as confirmed once the school submits its LOI.
+        if ($registration->invitation_id !== null) {
+            $invitation = Invitation::withoutGlobalScopes()->find($registration->invitation_id);
+
+            if ($invitation !== null && $invitation->status !== InvitationStatus::DECLINED) {
+                $invitation->update([
+                    'status' => InvitationStatus::CONFIRMED,
+                    'responded_at' => $invitation->responded_at ?? now(),
+                ]);
+            }
+        }
+
         // Sync teams per category (supporting multiple teams per category)
         $existingTeamsByCat = $registration->teams()->orderBy('id')->get()->groupBy('category_id');
         $invitation = $registration->invitation;

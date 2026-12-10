@@ -10,14 +10,18 @@ use App\Filament\Pages\SystemSettings;
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\DiscountRuleResource;
 use App\Filament\Resources\DocumentTemplateResource;
+use App\Filament\Resources\InvitationResource;
 use App\Filament\Resources\PaymentAccountResource;
 use App\Filament\Resources\RegistrationResource;
 use App\Filament\Resources\RegistrationResource\Pages\ListRegistrations;
 use App\Filament\Resources\SchoolResource;
+use App\Filament\Resources\SchoolResource\Pages\EditSchool;
+use App\Filament\Resources\SchoolResource\RelationManagers\RegistrantAccountsRelationManager;
 use App\Filament\Resources\ServicePackageResource;
 use App\Filament\Resources\TeamVerificationResource;
 use App\Filament\Resources\TournamentResource;
 use App\Models\Category;
+use App\Models\Invitation;
 use App\Models\Registration;
 use App\Models\School;
 use App\Models\ServicePackage;
@@ -52,6 +56,39 @@ test('super admin can access all admin foundation resources and simulation', fun
     $this->get(SystemSettings::getUrl())->assertSuccessful();
     $this->get(RegistrationResource::getUrl('index'))->assertSuccessful();
     $this->get(TeamVerificationResource::getUrl('index'))->assertSuccessful();
+});
+
+test('school edit page shows the registrant accounts relation manager', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $this->actingAs($admin, 'admin');
+
+    $school = School::factory()->create();
+    User::factory()->create(['school_id' => $school->id, 'email' => 'pelatih@example.com']);
+
+    Livewire::test(RegistrantAccountsRelationManager::class, [
+        'ownerRecord' => $school,
+        'pageClass' => EditSchool::class,
+    ])
+        ->loadTable()
+        ->assertSuccessful()
+        ->assertSee('pelatih@example.com');
+});
+
+test('invitation list shows the linked registrant account', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::SUPER_ADMIN->value);
+
+    $this->actingAs($admin, 'admin');
+
+    $school = School::factory()->create();
+    User::factory()->create(['school_id' => $school->id, 'email' => 'pelatih@example.com']);
+    Invitation::factory()->create(['school_id' => $school->id]);
+
+    $this->get(InvitationResource::getUrl('index'))
+        ->assertSuccessful()
+        ->assertSee('pelatih@example.com');
 });
 
 test('registration list selects the published tournament for the export action', function () {

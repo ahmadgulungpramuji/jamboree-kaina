@@ -277,6 +277,31 @@ class Dashboard extends Component
         $existingTeams = $registration->teams()->with('category')->orderBy('id')->get();
         $this->selectedCategories = $existingTeams->pluck('category_id')->unique()->values()->toArray();
 
+        // Prefill invited categories for a freshly claimed invitation (no teams yet).
+        if ($existingTeams->isEmpty() && $registration->invitation_id !== null) {
+            $invitation = $registration->invitation;
+            $invitedCategoryIds = $invitation?->invited_category_ids;
+
+            if (is_array($invitedCategoryIds) && $invitedCategoryIds !== []) {
+                $prefilledIds = array_values(array_map('intval', $invitedCategoryIds));
+                $this->selectedCategories = $prefilledIds;
+
+                foreach ($prefilledIds as $prefilledId) {
+                    if ($prefilledId <= 0) {
+                        continue;
+                    }
+
+                    if (! isset($this->categoryTeamCounts[$prefilledId]) || $this->categoryTeamCounts[$prefilledId] < 1) {
+                        $this->categoryTeamCounts[$prefilledId] = 1;
+                    }
+
+                    if (! isset($this->teamEstimatedPlayers[$prefilledId]) || ! array_key_exists(0, $this->teamEstimatedPlayers[$prefilledId])) {
+                        $this->teamEstimatedPlayers[$prefilledId][0] = null;
+                    }
+                }
+            }
+        }
+
         $teamsByCat = $existingTeams->groupBy('category_id');
         foreach ($teamsByCat as $catId => $catTeams) {
             $this->categoryTeamCounts[(int) $catId] = $catTeams->count();
@@ -321,6 +346,11 @@ class Dashboard extends Component
             $this->activeTab = 'documents';
         } else {
             $this->activeTab = 'summary';
+        }
+
+        $requestedTab = request()->query('tab');
+        if (is_string($requestedTab) && in_array($requestedTab, ['loi', 'roster', 'documents', 'summary'], true)) {
+            $this->activeTab = $requestedTab;
         }
     }
 
@@ -1284,6 +1314,7 @@ class Dashboard extends Component
             'registration' => $registration,
             'tournament' => $registration->tournament,
             'school' => $registration->school,
+            'invitation' => $registration->invitation,
             'categories' => $categories,
             'discountRules' => $discountRules,
             'servicePackages' => $servicePackages,
@@ -1353,7 +1384,7 @@ class Dashboard extends Component
 
         $loiDone = $registration->status !== RegistrationStatus::DRAFT && $registration->teams->isNotEmpty();
         $rosterReadyForDocuments = $loiDone
-            && $registration->teams->every(fn (Team $t): bool => $t->players->count() >= max(1, (int) ($t->category?->min_players ?? 1)));
+            && $registration->teams->every(fn (Team $t): bool => $t->players->count() >= max(1, $t->category->min_players));
         $rosterDone = $loiDone
             && $registration->teams->every(fn (Team $t): bool => $t->status !== TeamStatus::DRAFT);
         $docsDone = $rosterDone && $allDocs->isNotEmpty();
@@ -1405,6 +1436,7 @@ class Dashboard extends Component
             ->with([
                 'tournament',
                 'school',
+                'invitation',
                 'teams.category',
                 'teams.documents.documentable',
                 'teams.players.documents.documentable',

@@ -32,6 +32,11 @@ Route::middleware(['guest', 'throttle:10,1'])->group(function () {
 Route::get('/undangan/{token}', [InvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitations.show');
 Route::get('/undangan/{token}/pdf', [InvitationController::class, 'downloadPdf'])->middleware('throttle:20,1')->name('invitations.pdf');
 
+Route::middleware(['auth:web', EnsureRegistrant::class, 'throttle:30,1'])->group(function () {
+    Route::get('/undangan/{token}/mulai', [InvitationController::class, 'start'])->name('invitations.start');
+    Route::post('/undangan/{token}/klaim', [InvitationController::class, 'claim'])->name('invitations.claim');
+});
+
 Route::get('/portal', Dashboard::class)
     ->middleware([EnsureRegistrant::class, 'throttle:60,1'])
     ->name('portal.dashboard');
