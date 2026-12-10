@@ -15,6 +15,7 @@ use App\Enums\TournamentStatus;
 use App\Enums\UserRole;
 use App\Livewire\Portal\Dashboard;
 use App\Models\Category;
+use App\Models\Document;
 use App\Models\Player;
 use App\Models\Registration;
 use App\Models\School;
@@ -68,6 +69,20 @@ function makePlayer(Team $team, int $jersey, ?string $nisn = null): Player
         'nisn' => $nisn ?? '00'.str_pad((string) $jersey, 8, '0', STR_PAD_LEFT),
         'birth_date' => '2010-05-01',
     ]);
+}
+
+/**
+ * Attach the documents required before a roster can be locked.
+ */
+function attachRequiredPlayerDocuments(Player $player): void
+{
+    foreach ([DocumentType::BIRTH_CERT, DocumentType::REPORT_CARD] as $type) {
+        Document::factory()->create([
+            'documentable_type' => Player::class,
+            'documentable_id' => $player->id,
+            'type' => $type,
+        ]);
+    }
 }
 
 test('player can be added without a profile photo', function () {
@@ -139,10 +154,11 @@ test('roster lock is rejected when a player has no profile photo', function () {
     expect($this->team->fresh()->status)->toBe(TeamStatus::DRAFT);
 });
 
-test('roster lock succeeds when every player has a profile photo', function () {
+test('roster lock succeeds when every player has a profile photo and required documents', function () {
     foreach ([10, 11] as $jersey) {
         $player = makePlayer($this->team, $jersey);
         app(StorePlayerPhoto::class)->execute($player, UploadedFile::fake()->image("foto{$jersey}.jpg"));
+        attachRequiredPlayerDocuments($player);
     }
 
     $locked = app(SubmitRoster::class)->execute($this->team);
@@ -218,7 +234,9 @@ test('photo type is hidden from the documents step and photo does not complete s
         app(StorePlayerPhoto::class)->execute($player, UploadedFile::fake()->image("foto{$jersey}.jpg"));
     }
 
-    app(SubmitRoster::class)->execute($this->team->fresh());
+    // Photos alone never satisfy the required player documents.
+    expect(fn () => app(SubmitRoster::class)->execute($this->team->fresh()))
+        ->toThrow(ValidationException::class);
 
     $this->actingAs($this->user);
 
