@@ -43,4 +43,5 @@ Centang `[x]` saat selesai. Jangan loncat fase.
 - [x] Pemisahan URL & otorisasi ketat Portal Pendaftar vs Panel Admin (`/admin-jambore`, configurable via `ADMIN_PANEL_PATH`).
 - [x] Panduan deployment server, UAT dengan panitia, rilis.
 - [x] Foto profil pemain di Tahap 2 (opsional saat input, wajib sebelum kunci roster; disembunyikan dari Tahap 3). Lihat D-14.
+- [x] Perombakan Tahap Berkas: card per kategori, impor ZIP massal (maks 25 MB) dengan pratinjau pemetaan NISN, isi per pemain per slot, aturan lewati/ganti per status, KK level sekolah. Lihat D-19.
 - [ ] Lanjutan (belum dikerjakan): edit data pemain oleh admin, pembuatan ID card, pembukaan kembali tim ditolak.
