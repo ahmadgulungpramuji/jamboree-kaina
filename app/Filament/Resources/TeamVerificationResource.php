@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Actions\ReopenTeam;
 use App\Actions\VerifyTeam;
 use App\Enums\CompetitionDivision;
 use App\Enums\TeamStatus;
@@ -263,6 +264,36 @@ class TeamVerificationResource extends Resource
                             Notification::make()
                                 ->title('Roster Tim Ditolak')
                                 ->body('Catatan revisi telah disimpan untuk diperbaiki pendaftar.')
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('reopenTeam')
+                    ->label('Buka Kembali')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->visible(fn (Team $record): bool => $record->status === TeamStatus::REJECTED)
+                    ->requiresConfirmation()
+                    ->modalHeading('Buka Kembali Roster Tim')
+                    ->modalDescription('Tim akan dikembalikan ke status Draf Roster. Pendaftar dapat mengedit susunan pemain dan mengganti berkas yang ditolak, lalu wajib menyerahkan ulang roster untuk diverifikasi. Catatan penolakan tetap terlihat oleh pendaftar sampai penyerahan ulang.')
+                    ->action(function (Team $record, ReopenTeam $reopener) {
+                        $user = Filament::auth()->user();
+
+                        if (! $user instanceof User) {
+                            return;
+                        }
+
+                        try {
+                            $reopener->execute($record, $user);
+                            Notification::make()
+                                ->title('Roster Tim Dibuka Kembali')
+                                ->body('Tim berstatus Draf Roster dan dapat diperbaiki oleh pendaftar.')
+                                ->warning()
+                                ->send();
+                        } catch (ValidationException $e) {
+                            Notification::make()
+                                ->title('Tim Tidak Dapat Dibuka Kembali')
+                                ->body(implode(' ', $e->validator->errors()->all()))
                                 ->danger()
                                 ->send();
                         }
