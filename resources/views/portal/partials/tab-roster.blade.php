@@ -64,7 +64,7 @@
                     <div class="space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-xl font-extrabold text-ink">{{ $selectedTeam->display_name }}</h2>
-                            <x-ui.badge :tone="$selectedTeam->status->color() === 'success' ? 'success' : 'warning'" :dot="true">
+                            <x-ui.badge :tone="match ($selectedTeam->status->color()) { 'success' => 'success', 'danger' => 'danger', 'gray' => 'neutral', 'info' => 'accent', default => 'warning' }" :dot="true">
                                 {{ $selectedTeam->status->label() }}
                             </x-ui.badge>
                         </div>
@@ -99,6 +99,22 @@
                         @endif
                     </div>
                 </div>
+
+                @if ($selectedTeam->status === \App\Enums\TeamStatus::REJECTED)
+                    <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-800 dark:text-rose-200 space-y-1" role="alert">
+                        <p class="font-bold">Tim ini ditolak panitia</p>
+                        @if ($selectedTeam->review_reason)
+                            <p>Catatan panitia: {{ $selectedTeam->review_reason }}</p>
+                        @endif
+                        <p>Perbaiki berkas yang ditolak di Tahap 3, lalu hubungi panitia agar tim dibuka kembali dan dapat diserahkan ulang.</p>
+                    </div>
+                @elseif ($isDraft && $selectedTeam->review_reason)
+                    <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs sm:text-sm text-amber-800 dark:text-amber-200 space-y-1" role="status">
+                        <p class="font-bold">Tim ini dibuka kembali oleh panitia</p>
+                        <p>Catatan penolakan sebelumnya: {{ $selectedTeam->review_reason }}</p>
+                        <p>Perbaiki roster dan berkas yang ditolak, lalu kunci &amp; serahkan ulang di Tahap 3.</p>
+                    </div>
+                @endif
 
                 {{-- Roster Progress Bar --}}
                 <div class="pt-4 border-t border-line space-y-2">

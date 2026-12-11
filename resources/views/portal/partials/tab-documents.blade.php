@@ -729,13 +729,18 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-bold text-sm text-ink">{{ $t->display_name }}</span>
-                            <x-ui.badge :tone="$t->status === App\Enums\TeamStatus::DRAFT ? 'warning' : 'success'" :dot="true">
+                            <x-ui.badge :tone="match ($t->status->color()) { 'success' => 'success', 'danger' => 'danger', 'gray' => 'neutral', 'info' => 'accent', default => 'warning' }" :dot="true">
                                 {{ $t->status->label() }}
                             </x-ui.badge>
                         </div>
                         <p class="text-xs text-ink-muted mt-1 tabular-nums">
                             Kelengkapan berkas wajib pemain: <strong class="{{ $allReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">{{ $completePlayers }} / {{ $totalPlayers }} pemain</strong>
                         </p>
+                        @if ($t->review_reason && in_array($t->status, [App\Enums\TeamStatus::REJECTED, App\Enums\TeamStatus::DRAFT], true))
+                            <p class="text-xs {{ $t->status === App\Enums\TeamStatus::REJECTED ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-amber-700 dark:text-amber-300' }} mt-1">
+                                Catatan panitia: {{ $t->review_reason }}
+                            </p>
+                        @endif
                     </div>
 
                     @if ($t->status === App\Enums\TeamStatus::DRAFT)
