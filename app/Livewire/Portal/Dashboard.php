@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
+use App\Actions\ImportDocumentsFromZip;
 use App\Actions\StorePlayerPhoto;
 use App\Actions\SubmitLoi;
 use App\Actions\SubmitRoster;
@@ -33,6 +34,8 @@ use App\Models\ServicePackage;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Services\DocumentRequirements;
+use App\Services\DocumentZipService;
 use App\Services\PricingService;
 use App\Services\PublicSchoolRegionService;
 use Illuminate\Contracts\View\View;
@@ -40,6 +43,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -185,6 +189,22 @@ class Dashboard extends Component
     public string $uploadTargetType = 'player';
 
     public ?int $uploadTargetId = null;
+
+    // Document Step (Tahap Berkas) Redesign Fields
+    public string $docMode = 'bulk';
+
+    public ?string $zipCategoryFocus = null;
+
+    public mixed $zipFile = null;
+
+    /** @var array<int, array{index: int, name: string, size: int, mime: string, player_id: ?int, type: ?string, error: ?string}> */
+    public array $zipEntries = [];
+
+    /** @var array<int, array{player_id: string, type: string, replace: bool}> */
+    public array $zipMappings = [];
+
+    /** @var array<string, array<string, mixed>> */
+    public array $slotFiles = [];
 
     // Payment Form Fields
     public int $payment_amount = 0;
@@ -1158,6 +1178,475 @@ class Dashboard extends Component
         $this->dispatch('toast', type: 'success', message: $msg);
     }
 
+    public function setDocMode(string $mode): void
+    {
+        if (! in_array($mode, ['bulk', 'per_player'], true)) {
+            return;
+        }
+
+        $this->docMode = $mode;
+
+        if ($mode === 'bulk') {
+            $this->zipCategoryFocus = null;
+        }
+    }
+
+    /**
+     * Switch to bulk mode focused on one document category.
+     */
+    public function focusCategoryImport(string $type): void
+    {
+        $this->docMode = 'bulk';
+        $this->zipCategoryFocus = in_array($type, array_map(
+            fn (DocumentType $t): string => $t->value,
+            DocumentType::portalCases(),
+        ), true) ? $type : null;
+    }
+
+    public function updatedZipFile(mixed $value): void
+    {
+        $this->zipEntries = [];
+        $this->zipMappings = [];
+
+        if (! $value instanceof UploadedFile) {
+            return;
+        }
+
+        $maxZipKb = (int) config('documents.max_zip_kb', 25_600);
+        $validator = Validator::make(['zipFile' => $value], [
+            'zipFile' => "required|file|mimes:zip|max:{$maxZipKb}",
+        ], [
+            'zipFile.mimes' => 'Berkas harus berupa arsip ZIP (.zip).',
+            'zipFile.max' => 'Ukuran ZIP maksimal '.(int) ceil($maxZipKb / 1024).' MB.',
+        ]);
+
+        if ($validator->fails()) {
+            $this->setErrorBag($validator->errors());
+            $this->zipFile = null;
+
+            return;
+        }
+
+        try {
+            $entries = app(DocumentZipService::class)->inspect(
+                $value->getRealPath(),
+                $this->zipPlayerOptions($this->getRegistration()),
+            );
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->getMessageBag());
+            $this->zipFile = null;
+
+            return;
+        }
+
+        $this->zipEntries = [];
+        foreach ($entries as $entry) {
+            $this->zipEntries[$entry['index']] = $entry;
+            $this->zipMappings[$entry['index']] = [
+                'player_id' => $entry['player_id'] !== null ? (string) $entry['player_id'] : '',
+                'type' => $this->zipCategoryFocus ?? $entry['type'] ?? '',
+                'replace' => false,
+            ];
+        }
+    }
+
+    public function cancelZipImport(): void
+    {
+        $this->reset(['zipFile', 'zipEntries', 'zipMappings']);
+    }
+
+    public function confirmZipImport(ImportDocumentsFromZip $importer): void
+    {
+        if (! $this->ensureStepUnlocked('documents')) {
+            return;
+        }
+
+        if (! $this->zipFile instanceof UploadedFile) {
+            $this->addError('zipFile', 'Unggah file ZIP terlebih dahulu.');
+
+            return;
+        }
+
+        $registration = $this->getRegistration();
+        $zipService = app(DocumentZipService::class);
+
+        // Re-inspect the archive server-side: entry metadata kept in public
+        // properties may have been tampered with by the client.
+        try {
+            $entries = $zipService->inspect($this->zipFile->getRealPath(), $this->zipPlayerOptions($registration));
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->getMessageBag());
+
+            return;
+        }
+
+        $playersById = [];
+        foreach ($registration->teams as $team) {
+            foreach ($team->players as $player) {
+                $playersById[$player->id] = $player;
+            }
+        }
+
+        /** @var list<array{entry: array{index: int, name: string, mime: string}, documentable: Registration|Player, type: DocumentType, replace: bool}> $plan */
+        $plan = [];
+        $unmapped = 0;
+        $seenSlots = [];
+
+        foreach ($entries as $entry) {
+            if ($entry['error'] !== null) {
+                $unmapped++;
+
+                continue;
+            }
+
+            $mapping = $this->zipMappings[$entry['index']] ?? null;
+            $type = $mapping !== null ? DocumentType::tryFrom((string) $mapping['type']) : null;
+            $targetKey = $mapping !== null ? (string) $mapping['player_id'] : '';
+
+            if ($type === null || ! in_array($type, DocumentType::portalCases(), true) || $targetKey === '') {
+                $unmapped++;
+
+                continue;
+            }
+
+            if ($type->isPdfOnly() && $entry['mime'] !== 'application/pdf') {
+                $unmapped++;
+
+                continue;
+            }
+
+            if ($targetKey === 'school') {
+                if (! $type->allowsSchoolLevel()) {
+                    $unmapped++;
+
+                    continue;
+                }
+
+                $documentable = $registration;
+                $slotKey = 'school:'.$type->value;
+            } else {
+                $player = $playersById[(int) $targetKey] ?? null;
+
+                if ($player === null) {
+                    $unmapped++;
+
+                    continue;
+                }
+
+                $documentable = $player;
+                $slotKey = 'player:'.(int) $targetKey.':'.$type->value;
+            }
+
+            if (isset($seenSlots[$slotKey])) {
+                $unmapped++;
+
+                continue;
+            }
+
+            $seenSlots[$slotKey] = true;
+
+            $plan[] = [
+                'entry' => $entry,
+                'documentable' => $documentable,
+                'type' => $type,
+                'replace' => $mapping['replace'],
+            ];
+        }
+
+        if ($unmapped > 0) {
+            $this->addError('zipFile', sprintf('%d berkas belum terpetakan dengan benar. Lengkapi pemain/jenis berkas, perbaiki berkas bermasalah, lalu coba lagi.', $unmapped));
+            $this->dispatch('toast', type: 'error', message: 'Masih ada berkas yang belum terpetakan. Periksa kembali daftar impor.');
+
+            return;
+        }
+
+        $tempPaths = [];
+        $items = [];
+
+        try {
+            foreach ($plan as $row) {
+                $tempPath = $zipService->extractToTempFile($this->zipFile->getRealPath(), $row['entry']['index']);
+                $tempPaths[] = $tempPath;
+
+                $items[] = [
+                    'documentable' => $row['documentable'],
+                    'type' => $row['type'],
+                    'temp_path' => $tempPath,
+                    'original_name' => $row['entry']['name'],
+                    'mime' => $row['entry']['mime'],
+                    'replace' => $row['replace'],
+                ];
+            }
+
+            $counts = $importer->execute($registration, $items);
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->validator->getMessageBag());
+            $this->dispatch('toast', type: 'error', message: 'Impor berkas gagal. Periksa kembali petunjuknya.');
+
+            return;
+        } finally {
+            foreach ($tempPaths as $tempPath) {
+                if (is_file($tempPath)) {
+                    unlink($tempPath);
+                }
+            }
+        }
+
+        $this->reset(['zipFile', 'zipEntries', 'zipMappings']);
+
+        $msg = sprintf('Impor selesai: %d berkas baru, %d diganti, %d dilewati.', $counts['created'], $counts['replaced'], $counts['skipped']);
+        session()->flash('success', $msg);
+        $this->dispatch('toast', type: 'success', message: $msg);
+    }
+
+    /**
+     * Generic update hook: process per-slot file uploads immediately when
+     * a file is chosen in a player/category slot
+     * (property path: slotFiles.{playerId|school}.{documentType}).
+     */
+    public function updated(string $property, mixed $value): void
+    {
+        if (! str_starts_with($property, 'slotFiles.')) {
+            return;
+        }
+
+        $parts = explode('.', $property);
+
+        if (count($parts) !== 3) {
+            return;
+        }
+
+        $targetKey = $parts[1];
+        $typeValue = $parts[2];
+
+        if ($value instanceof UploadedFile) {
+            $this->storeSlotFile($targetKey, $typeValue, $value);
+        }
+
+        $this->slotFiles[$targetKey][$typeValue] = null;
+    }
+
+    private function storeSlotFile(string $targetKey, string $typeValue, UploadedFile $file): void
+    {
+        if (! $this->ensureStepUnlocked('documents')) {
+            return;
+        }
+
+        $type = DocumentType::tryFrom($typeValue);
+
+        if ($type === null || ! in_array($type, DocumentType::portalCases(), true)) {
+            $this->dispatch('toast', type: 'error', message: 'Jenis berkas tidak valid.');
+
+            return;
+        }
+
+        $registration = $this->getRegistration();
+
+        if ($targetKey === 'school') {
+            if (! $type->allowsSchoolLevel()) {
+                $this->dispatch('toast', type: 'error', message: 'Jenis berkas ini hanya dapat diunggah per pemain.');
+
+                return;
+            }
+
+            $target = $registration;
+        } else {
+            $target = Player::query()
+                ->whereHas('team', fn ($q) => $q->where('registration_id', $this->registrationId))
+                ->find((int) $targetKey);
+
+            if ($target === null) {
+                $this->dispatch('toast', type: 'error', message: 'Pemain tidak ditemukan.');
+
+                return;
+            }
+        }
+
+        $maxFileKb = (int) config('documents.max_file_kb', 5_120);
+        $mimeRule = $type->isPdfOnly() ? 'mimes:pdf' : 'mimes:pdf,jpg,jpeg,png';
+        $validator = Validator::make(['file' => $file], [
+            'file' => "required|file|{$mimeRule}|max:{$maxFileKb}",
+        ], [
+            'file.mimes' => $type->isPdfOnly()
+                ? 'Berkas ini wajib berformat PDF.'
+                : 'Berkas harus berupa PDF, JPG, atau PNG.',
+            'file.max' => 'Ukuran berkas maksimal '.(int) ceil($maxFileKb / 1024).' MB.',
+        ]);
+
+        if ($validator->fails()) {
+            $errorMessage = $validator->errors()->first();
+            $this->addError('slotFiles', $errorMessage);
+            $this->dispatch('toast', type: 'error', message: $errorMessage);
+
+            return;
+        }
+
+        $uploader = app(UploadPrivateDocument::class);
+        $existing = $uploader->findForSlot($target, $type);
+
+        if ($existing !== null && $existing->status === VerificationStatus::APPROVED) {
+            $this->dispatch('toast', type: 'error', message: 'Berkas sudah disetujui panitia dan tidak dapat diganti.');
+
+            return;
+        }
+
+        if ($existing !== null) {
+            $uploader->remove($existing);
+        }
+
+        $uploader->execute($target, $file, $type);
+
+        $msg = 'Berkas '.$type->shortLabel().' berhasil diunggah.';
+        session()->flash('success', $msg);
+        $this->dispatch('toast', type: 'success', message: $msg);
+    }
+
+    /**
+     * @return list<array{id: int, nisn: string}>
+     */
+    private function zipPlayerOptions(Registration $registration): array
+    {
+        $options = [];
+
+        foreach ($registration->teams as $team) {
+            foreach ($team->players as $player) {
+                $options[] = ['id' => $player->id, 'nisn' => $player->nisn];
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array{categories: list<array<string, mixed>>, progress: array{required_complete: int, required_total: int, waiting: int, approved: int, rejected: int}, players: list<array{id: int, label: string}>}
+     */
+    private function buildDocumentCategories(Registration $registration): array
+    {
+        $requiredTypes = DocumentRequirements::requiredPlayerTypes();
+        $categories = [];
+        $requiredComplete = 0;
+        $requiredTotal = 0;
+        $waiting = 0;
+        $approved = 0;
+        $rejected = 0;
+        $playerOptions = [];
+
+        $allPlayers = [];
+        foreach ($registration->teams as $team) {
+            foreach ($team->players as $player) {
+                $allPlayers[] = ['player' => $player, 'team' => $team];
+                $playerOptions[] = [
+                    'id' => $player->id,
+                    'label' => '#'.$player->jersey_number.' '.$player->full_name.' ('.$player->nisn.') — '.$team->display_name,
+                ];
+            }
+        }
+
+        usort($playerOptions, fn (array $a, array $b): int => $a['id'] <=> $b['id']);
+
+        foreach (DocumentType::portalCases() as $type) {
+            $schoolDoc = DocumentRequirements::latestOfType($registration->documents, $type);
+            $schoolSatisfied = $type->allowsSchoolLevel() && DocumentRequirements::isSatisfied($schoolDoc);
+            $playersMap = [];
+            $complete = 0;
+
+            foreach ($allPlayers as $row) {
+                $player = $row['player'];
+                $doc = DocumentRequirements::latestOfType($player->documents, $type);
+
+                if ($doc !== null) {
+                    $status = $doc->status->value;
+                } elseif ($schoolSatisfied && $type->schoolLevelCoversPlayers()) {
+                    $status = 'school';
+                } else {
+                    $status = 'empty';
+                }
+
+                if (in_array($status, ['pending', 'approved', 'school'], true)) {
+                    $complete++;
+                }
+
+                if ($status === 'pending') {
+                    $waiting++;
+                } elseif ($status === 'approved') {
+                    $approved++;
+                } elseif ($status === 'rejected') {
+                    $rejected++;
+                }
+
+                $playersMap[$player->id] = [
+                    'document' => $doc,
+                    'status' => $status,
+                    'team_name' => $row['team']->display_name,
+                ];
+            }
+
+            $isRequired = in_array($type, $requiredTypes, true);
+
+            if ($isRequired) {
+                $requiredComplete += $complete;
+                $requiredTotal += count($allPlayers);
+            }
+
+            $categories[] = [
+                'type' => $type,
+                'required' => $isRequired,
+                'pdf_only' => $type->isPdfOnly(),
+                'school_doc' => $type->allowsSchoolLevel() ? $schoolDoc : null,
+                'players' => $playersMap,
+                'total' => count($allPlayers),
+                'complete' => $complete,
+            ];
+        }
+
+        return [
+            'categories' => $categories,
+            'progress' => [
+                'required_complete' => $requiredComplete,
+                'required_total' => $requiredTotal,
+                'waiting' => $waiting,
+                'approved' => $approved,
+                'rejected' => $rejected,
+            ],
+            'players' => $playerOptions,
+        ];
+    }
+
+    private function requiredDocumentsComplete(Registration $registration): bool
+    {
+        $registration->loadMissing(['documents', 'teams.players.documents']);
+
+        $required = DocumentRequirements::requiredPlayerTypes();
+
+        if ($required === []) {
+            return true;
+        }
+
+        foreach ($registration->teams as $team) {
+            foreach ($team->players as $player) {
+                foreach ($required as $type) {
+                    $doc = DocumentRequirements::latestOfType($player->documents, $type);
+
+                    if (DocumentRequirements::isSatisfied($doc)) {
+                        continue;
+                    }
+
+                    if ($type->schoolLevelCoversPlayers()) {
+                        $schoolDoc = DocumentRequirements::latestOfType($registration->documents, $type);
+
+                        if (DocumentRequirements::isSatisfied($schoolDoc)) {
+                            continue;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     public function uploadPaymentProofAction(): void
     {
         if (! $this->ensureStepUnlocked('summary')) {
@@ -1304,6 +1793,8 @@ class Dashboard extends Component
             default => $allDocs,
         };
 
+        $documentData = $this->buildDocumentCategories($registration);
+
         $selectedTeam = $this->selectedTeamId
             ? $registration->teams->firstWhere('id', $this->selectedTeamId)
             : $registration->teams->first();
@@ -1325,6 +1816,11 @@ class Dashboard extends Component
             'selectedTeam' => $selectedTeam,
             'allDocs' => $allDocs,
             'filteredDocs' => $filteredDocs->values(),
+            'documentCategories' => $documentData['categories'],
+            'documentProgress' => $documentData['progress'],
+            'documentPlayers' => $documentData['players'],
+            'zipMaxMb' => (int) ceil((int) config('documents.max_zip_kb', 25_600) / 1024),
+            'slotMaxMb' => (int) ceil((int) config('documents.max_file_kb', 5_120) / 1024),
             'stepLocks' => [
                 'loi' => false,
                 'roster' => $steps['roster_locked'],
@@ -1387,7 +1883,7 @@ class Dashboard extends Component
             && $registration->teams->every(fn (Team $t): bool => $t->players->count() >= max(1, $t->category->min_players));
         $rosterDone = $loiDone
             && $registration->teams->every(fn (Team $t): bool => $t->status !== TeamStatus::DRAFT);
-        $docsDone = $rosterDone && $allDocs->isNotEmpty();
+        $docsDone = $rosterDone && $this->requiredDocumentsComplete($registration);
         $paymentDone = $docsDone && $registration->latestInvoice?->status === InvoiceStatus::PAID;
 
         return [
@@ -1439,6 +1935,7 @@ class Dashboard extends Component
                 'invitation',
                 'teams.category',
                 'teams.documents.documentable',
+                'teams.players.team',
                 'teams.players.documents.documentable',
                 'teams.officials.documents',
                 'services.servicePackage',
